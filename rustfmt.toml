@@ -1,3 +1,9 @@
-group_imports       = "StdExternalCrate"
-imports_granularity = "Item"
-tab_spaces          = 8
+group_imports                  = "StdExternalCrate"
+imports_granularity            = "Item"
+tab_spaces                     = 5
+max_width                      = 110
+single_line_if_else_max_width  = 110
+single_line_let_else_max_width = 100
+struct_lit_width               = 110
+chain_width                    = 90
+fn_call_width                  = 90

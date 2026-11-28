@@ -1,6 +1,8 @@
 use std::fmt;
 use std::str::FromStr;
 
+use enumflags2::BitFlags;
+
 use crate::board;
 use crate::piece;
 
@@ -14,161 +16,199 @@ pub const BOARD_INIT_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w 
 
 pub trait FromFenString
 where
-        Self: Sized,
+     Self: Sized,
 {
-        fn from_fen(fen: &str) -> anyhow::Result<Self>;
+     fn from_fen(fen: &str) -> anyhow::Result<Self>;
 }
 
 #[repr(u8)]
 #[enumflags2::bitflags]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum EnPassant {
-        None,
-        White,
-        Black,
+     White,
+     Black,
 }
 
 #[repr(u8)]
 #[enumflags2::bitflags]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum CanCastle {
-        None,
-        WhiteQueen,
-        WhiteKing,
-        BlackQueen,
-        BlackKing,
+     WhiteQueen,
+     WhiteKing,
+     BlackQueen,
+     BlackKing,
 }
 
 #[derive(Debug, Clone)]
 pub struct Chess {
-        pub board: board::Board<Option<piece::Piece>>,
-        pub active: piece::Side,
-        pub en_passant: Option<board::Position>,
-        pub en_passant_flags: enumflags2::BitFlags<EnPassant>,
-        pub can_castle_flags: enumflags2::BitFlags<CanCastle>,
-        pub halfmove_clock: usize,
-        pub fullmove_clock: usize,
+     pub board: board::Board<Option<piece::Piece>>,
+     pub active: piece::Side,
+     pub en_passant: Option<board::Position>,
+     pub en_passant_flags: enumflags2::BitFlags<EnPassant>,
+     pub can_castle_flags: enumflags2::BitFlags<CanCastle>,
+     pub halfmove_clock: usize,
+     pub fullmove_clock: usize,
 }
 
 impl Chess {
-        pub fn new() -> Self {
-                Self::default()
-        }
+     pub fn new() -> Self {
+          Self::default()
+     }
 
-        pub fn turn(&mut self) {}
+     pub fn turn(&mut self) {}
 }
 
 impl Default for Chess {
-        fn default() -> Self {
-                Self {
-                        board: board::Board::new(BOARD_RANK, BOARD_FILE),
-                        active: piece::Side::Either,
-                        en_passant: None,
-                        en_passant_flags: EnPassant::None.into(),
-                        can_castle_flags: CanCastle::None.into(),
-                        halfmove_clock: HALFMOVE_START,
-                        fullmove_clock: FULLMOVE_START,
-                }
-        }
+     fn default() -> Self {
+          Self {
+               board: board::Board::new(BOARD_RANK, BOARD_FILE),
+               active: piece::Side::Either,
+               en_passant: None,
+               en_passant_flags: BitFlags::empty(),
+               can_castle_flags: BitFlags::empty(),
+               halfmove_clock: HALFMOVE_START,
+               fullmove_clock: FULLMOVE_START,
+          }
+     }
 }
 
 impl FromFenString for Chess {
-        fn from_fen(fen: &str) -> anyhow::Result<Self> {
-                let mut out = Self::new();
-                out.board.fill(None);
+     fn from_fen(fen: &str) -> anyhow::Result<Self> {
+          let mut out = Self::new();
+          out.board.fill(None);
 
-                let mut splits = fen.split_whitespace();
+          let mut splits = fen.split_whitespace();
 
-                let mut index = 0;
-                for chr in splits.next().unwrap().chars() {
-                        if chr == '/' {
-                                continue;
-                        } else if chr.is_alphabetic() {
-                                let [file, rank] = out.board.delinearlize(index);
-                                let piece = piece::Piece::try_from(chr)?;
-                                out.board.set(rank, file, Some(piece));
+          let mut index = 0;
+          for chr in splits.next().unwrap().chars() {
+               if chr == '/' {
+                    continue;
+               } else if chr.is_alphabetic() {
+                    let [file, rank] = out.board.delinearlize(index);
+                    let piece = piece::Piece::try_from(chr)?;
+                    out.board.set(rank, file, Some(piece));
 
-                                index += 1;
-                        } else if chr.is_alphanumeric() {
-                                let num = chr
-                                        .to_digit(10)
-                                        .ok_or(anyhow::anyhow!("Error parsing {} as digit", chr))?;
+                    index += 1;
+               } else if chr.is_alphanumeric() {
+                    let num = chr.to_digit(10).ok_or(anyhow::anyhow!("Error parsing {} as digit", chr))?;
 
-                                index += num as usize;
-                        }
-                }
+                    index += num as usize;
+               }
+          }
 
-                for chr in splits.next().unwrap().chars() {
-                        match chr {
-                                'w' => out.active = piece::Side::White,
-                                'b' => out.active = piece::Side::Black,
-                                _ => continue,
-                        }
-                }
+          for chr in splits.next().unwrap_or("").chars() {
+               match chr {
+                    'w' => out.active = piece::Side::White,
+                    'b' => out.active = piece::Side::Black,
+                    _ => continue,
+               }
+          }
 
-                for chr in splits.next().unwrap_or("").chars() {
-                        match chr {
-                                'Q' => out.can_castle_flags |= CanCastle::WhiteQueen,
-                                'K' => out.can_castle_flags |= CanCastle::WhiteKing,
-                                'q' => out.can_castle_flags |= CanCastle::BlackQueen,
-                                'k' => out.can_castle_flags |= CanCastle::BlackKing,
-                                _ => continue,
-                        }
-                }
+          for chr in splits.next().unwrap_or("").chars() {
+               match chr {
+                    'Q' => out.can_castle_flags |= CanCastle::WhiteQueen,
+                    'K' => out.can_castle_flags |= CanCastle::WhiteKing,
+                    'q' => out.can_castle_flags |= CanCastle::BlackQueen,
+                    'k' => out.can_castle_flags |= CanCastle::BlackKing,
+                    _ => continue,
+               }
+          }
 
-                match splits.next().unwrap_or("") {
-                        "-" => {}
-                        en_passant => {
-                                let position = board::Position::from_str(en_passant)?;
-                                if let Some(piece) = out.board.get(position.row, position.col) {
-                                        match piece.side {
-                                                piece::Side::Either => {}
-                                                piece::Side::White => {
-                                                        out.en_passant_flags |= EnPassant::White
-                                                }
-                                                piece::Side::Black => {
-                                                        out.en_passant_flags |= EnPassant::Black
-                                                }
-                                        }
-                                }
-                                out.en_passant = Some(position);
-                        }
-                }
+          match splits.next().unwrap_or("") {
+               "-" => {}
+               "" => {}
+               en_passant => {
+                    let position = board::Position::from_str(en_passant)?;
+                    if let Some(piece) = out.board.get(position.row as usize, position.col as usize) {
+                         match piece.side {
+                              piece::Side::Either => {}
+                              piece::Side::White => out.en_passant_flags |= EnPassant::White,
+                              piece::Side::Black => out.en_passant_flags |= EnPassant::Black,
+                         }
+                    }
+                    out.en_passant = Some(position);
+               }
+          }
 
-                if let Some(half_moves) = splits.next() {
-                        out.halfmove_clock = half_moves.parse().unwrap_or(out.halfmove_clock);
-                }
+          if let Some(half_moves) = splits.next() {
+               out.halfmove_clock = half_moves.parse().unwrap_or(out.halfmove_clock);
+          }
 
-                if let Some(full_moves) = splits.next() {
-                        out.fullmove_clock = full_moves.parse().unwrap_or(out.fullmove_clock);
-                }
+          if let Some(full_moves) = splits.next() {
+               out.fullmove_clock = full_moves.parse().unwrap_or(out.fullmove_clock);
+          }
 
-                Ok(out)
-        }
+          Ok(out)
+     }
 }
 
 impl fmt::Display for Chess {
-        fn fmt(&self, fmt: &mut fmt::Formatter) -> fmt::Result {
-                for row in (0..self.board.rows()).rev() {
-                        for col in 0..self.board.cols() {
-                                write!(
-                                        fmt,
-                                        "{}",
-                                        if (row + col).is_multiple_of(2) {
-                                                format!("\x1b[48;2;{};{};{}m", 32, 32, 32)
-                                        } else {
-                                                format!("\x1b[48;2;{};{};{}m", 128, 128, 128)
-                                        }
-                                )?;
+     fn fmt(&self, fmt: &mut fmt::Formatter) -> fmt::Result {
+          for row in 0..self.board.rows() {
+               for col in 0..self.board.cols() {
+                    write!(
+                         fmt,
+                         "{}",
+                         if (row + col).is_multiple_of(2) {
+                              format!("\x1b[48;2;{};{};{}m", 32, 32, 32)
+                         } else {
+                              format!("\x1b[48;2;{};{};{}m", 128, 128, 128)
+                         }
+                    )?;
 
-                                match self.board.get(row, col) {
-                                        Some(piece) => write!(fmt, "{} ", piece)?,
-                                        None => write!(fmt, "  ")?,
-                                }
-                        }
-                        writeln!(fmt, "\x1b[0m")?;
-                }
+                    match self.board.get(row, col) {
+                         Some(piece) => write!(fmt, "{} ", piece)?,
+                         None => write!(fmt, "  ")?,
+                    }
+               }
+               writeln!(fmt, "\x1b[0m")?;
+          }
 
-                Ok(())
-        }
+          Ok(())
+     }
+}
+
+#[cfg(test)]
+mod tests {
+     use piece::Class::*;
+     use piece::Side::*;
+
+     use super::*;
+
+     fn assert_assist(board: &Chess, rank: usize, file: char, class: piece::Class, side: piece::Side) {
+          assert!(board.board.get_acn(rank, file).unwrap() == piece::Piece { class, side })
+     }
+
+     #[test]
+     fn fen_parse_1() {
+          pub const FEN_TEST_STRING: &str = "8/8/8/4p1K1/2k1P3/8/8/8 b - - 0 1";
+
+          let board = Chess::from_fen(FEN_TEST_STRING).unwrap();
+
+          assert!(board.active == piece::Side::Black);
+          assert!(board.en_passant.is_none());
+          assert!(board.en_passant_flags.is_empty());
+          assert!(board.can_castle_flags.is_empty());
+          assert_assist(&board, 4, 'c', King, Black);
+          assert_assist(&board, 5, 'e', Pawn, Black);
+          assert_assist(&board, 4, 'e', Pawn, White);
+          assert_assist(&board, 5, 'g', King, White);
+     }
+
+     #[test]
+     fn fen_parse_2() {
+          pub const FEN_TEST_STRING: &str = "4k2r/6r1/8/8/8/8/3R4/R3K3 w Qk - 0 1";
+          let board = Chess::from_fen(FEN_TEST_STRING).unwrap();
+
+          assert!(board.active == piece::Side::White);
+          assert!(board.en_passant.is_none());
+          assert!(board.en_passant_flags.is_empty());
+          assert!(board.can_castle_flags.contains(CanCastle::WhiteQueen | CanCastle::BlackKing));
+          assert_assist(&board, 1, 'a', Rook, White);
+          assert_assist(&board, 2, 'd', Rook, White);
+          assert_assist(&board, 1, 'e', King, White);
+          assert_assist(&board, 8, 'e', King, Black);
+          assert_assist(&board, 7, 'g', Rook, Black);
+          assert_assist(&board, 8, 'h', Rook, Black);
+     }
 }
