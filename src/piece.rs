@@ -53,6 +53,26 @@ impl TryFrom<char> for Piece {
      }
 }
 
+impl TryFrom<Piece> for char {
+     type Error = anyhow::Error;
+
+     fn try_from(value: Piece) -> Result<Self, Self::Error> {
+          let base = match value.class {
+               Class::Pawn => 'p',
+               Class::Rook => 'r',
+               Class::Bishop => 'b',
+               Class::Knight => 'n',
+               Class::Queen => 'q',
+               Class::King => 'k',
+          };
+          match value.side {
+               Side::Either => Err(anyhow::anyhow!("Error parsing {}", value)),
+               Side::White => Ok(base.to_ascii_uppercase()),
+               Side::Black => Ok(base.to_ascii_lowercase()),
+          }
+     }
+}
+
 impl fmt::Display for Piece {
      fn fmt(&self, fmt: &mut fmt::Formatter) -> fmt::Result {
           write!(

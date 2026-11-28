@@ -13,9 +13,10 @@ impl str::FromStr for Position {
      type Err = anyhow::Error;
 
      fn from_str(value: &str) -> Result<Self, Self::Err> {
-          if value.chars().count() > 2 {
-               anyhow::bail!("&str is too long for ACN");
+          if value.chars().count() != 2 {
+               anyhow::bail!("&str is wrong size for ACN: {}", value);
           }
+
           let mut chars = value.chars();
           let file =
                chars.next().ok_or(anyhow::anyhow!("Can't parse file {}", value))? as isize - 'a' as isize;
@@ -24,7 +25,20 @@ impl str::FromStr for Position {
                .ok_or(anyhow::anyhow!("Can't parse rank {}", value))?
                .to_digit(10)
                .ok_or(anyhow::anyhow!("Error parsing {} as digit", value))? as isize;
+
           Ok(Position { row: rank, col: file })
+     }
+}
+
+impl TryFrom<Position> for String {
+     type Error = anyhow::Error;
+
+     fn try_from(value: Position) -> Result<Self, Self::Error> {
+          let file = char::from_u32((value.col + 'a' as isize) as u32)
+               .ok_or(anyhow::anyhow!("Can't parse as file {:?}", value))?;
+          let rank = value.row;
+
+          Ok(format!("{}{}", file, rank))
      }
 }
 

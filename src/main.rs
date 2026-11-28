@@ -8,7 +8,7 @@ pub mod ui;
 
 use std::env;
 
-use crate::chess::FromFenString;
+use crate::chess::FenSerializable;
 
 fn main() -> anyhow::Result<()> {
      let args = env::args().collect::<Vec<String>>();
@@ -23,14 +23,19 @@ fn main() -> anyhow::Result<()> {
           None => chess::Chess::from_fen(chess::BOARD_INIT_FEN)?,
      };
 
-     let mut app = app::App::from_game(game.clone());
+     let mut app = app::App::from_game(game);
+     app.ui.vsplit_board_main = 70;
+     app.ui.vsplit_board_main = 70;
      ratatui::run(|terminal| app.run(terminal))?;
 
-     dbg!(&game);
+     dbg!(&app.game);
+     dbg!(&app.input);
      println!(
           "Game:\n{}\nSide: {:?}\n Flags: {:?},{:?}",
-          game, game.active, game.en_passant_flags, game.can_castle_flags
+          app.game, app.game.active, app.game.en_passant_flags, app.game.can_castle_flags
      );
+
+     println!("Fen of game: {}", app.game.to_fen()?);
 
      Ok(())
 }

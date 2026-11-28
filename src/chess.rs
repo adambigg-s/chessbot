@@ -14,11 +14,13 @@ pub const FULLMOVE_START: usize = 1;
 
 pub const BOARD_INIT_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
-pub trait FromFenString
+pub trait FenSerializable
 where
      Self: Sized,
 {
      fn from_fen(fen: &str) -> anyhow::Result<Self>;
+
+     fn to_fen(&self) -> anyhow::Result<String>;
 }
 
 #[repr(u8)]
@@ -56,6 +58,11 @@ impl Chess {
      }
 
      pub fn turn(&mut self) {}
+
+     pub fn swap_pieces(&mut self, start: board::Position, end: board::Position) {
+          self.board
+               .swap(start.row as usize, start.col as usize, end.row as usize, end.col as usize);
+     }
 }
 
 impl Default for Chess {
@@ -72,7 +79,7 @@ impl Default for Chess {
      }
 }
 
-impl FromFenString for Chess {
+impl FenSerializable for Chess {
      fn from_fen(fen: &str) -> anyhow::Result<Self> {
           let mut out = Self::new();
           out.board.fill(None);
@@ -140,6 +147,73 @@ impl FromFenString for Chess {
 
           Ok(out)
      }
+
+     fn to_fen(&self) -> anyhow::Result<String> {
+          let mut out = String::with_capacity(BOARD_SIZE * 2);
+
+          for row in 0..self.board.rows() {
+               let mut empty_tiles = 0;
+               for col in 0..self.board.cols() {
+                    if self.board.get(row, col).is_none() {
+                         empty_tiles += 1;
+                         continue;
+                    }
+                    if empty_tiles != 0 {
+                         out.push_str(&empty_tiles.to_string());
+                         empty_tiles = 0;
+                         continue;
+                    }
+
+                    let piece = self
+                         .board
+                         .get(row, col)
+                         .ok_or(anyhow::anyhow!("There should have been a piece here"))?;
+                    out.push(piece.try_into()?);
+               }
+               out.push('/');
+          }
+          out.pop();
+
+          out.push(' ');
+          match self.active {
+               piece::Side::Either => anyhow::bail!("This is invalid state"),
+               piece::Side::White => out.push('w'),
+               piece::Side::Black => out.push('b'),
+          }
+
+          out.push(' ');
+          let starting_len = out.len();
+          if self.can_castle_flags.contains(CanCastle::WhiteQueen) {
+               out.push('Q');
+          }
+          if self.can_castle_flags.contains(CanCastle::WhiteKing) {
+               out.push('K');
+          }
+          if self.can_castle_flags.contains(CanCastle::BlackQueen) {
+               out.push('q');
+          }
+          if self.can_castle_flags.contains(CanCastle::BlackKing) {
+               out.push('k');
+          }
+          if out.len() == starting_len {
+               out.push('-');
+          }
+
+          out.push(' ');
+          if let Some(en_passant) = self.en_passant {
+               out.push_str(&String::try_from(en_passant)?);
+          } else {
+               out.push('-');
+          }
+
+          out.push(' ');
+          out.push_str(&self.halfmove_clock.to_string());
+
+          out.push(' ');
+          out.push_str(&self.fullmove_clock.to_string());
+
+          Ok(out)
+     }
 }
 
 impl fmt::Display for Chess {
@@ -198,6 +272,7 @@ mod tests {
      #[test]
      fn fen_parse_2() {
           pub const FEN_TEST_STRING: &str = "4k2r/6r1/8/8/8/8/3R4/R3K3 w Qk - 0 1";
+
           let board = Chess::from_fen(FEN_TEST_STRING).unwrap();
 
           assert!(board.active == piece::Side::White);

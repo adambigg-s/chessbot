@@ -5,16 +5,43 @@ use ratatui::widgets::*;
 use crate::app;
 use crate::chess;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Theme {
+     player_white: Color,
+     player_black: Color,
+     board_black: Color,
+     board_white: Color,
+     board_capture: Color,
+     board_free: Color,
+     cursor_move: Color,
+     cursor_grab: Color,
+}
+
+impl Default for Theme {
+     fn default() -> Self {
+          Self {
+               player_white: Default::default(),
+               player_black: Default::default(),
+               board_black: Default::default(),
+               board_white: Default::default(),
+               board_capture: Default::default(),
+               board_free: Default::default(),
+               cursor_move: Default::default(),
+               cursor_grab: Default::default(),
+          }
+     }
+}
+
 #[derive(Debug, Default)]
 pub struct UserInterface {
-     pub vsplit_main: f32,
-     pub hsplit_main: f32,
+     pub vsplit_board_main: u16,
+     pub hsplit_board_main: u16,
+     pub theme: Theme,
 }
 
 impl UserInterface {
      pub fn draw(&self, frame: &mut Frame, app: &app::App) {
-          let board_view = BoardView { game: &app.game, cursor: &app.cursor };
-          frame.render_widget(&board_view, frame.area());
+          frame.render_widget(&BoardView { game: &app.game, cursor: &app.cursor }, frame.area());
      }
 }
 
@@ -64,12 +91,46 @@ impl<'r> Widget for &BoardView<'r> {
      }
 }
 
-pub struct CapturedView<'r> {
-     game: &'r chess::Chess,
+pub struct CapturedView {}
+
+impl Widget for CapturedView {
+     fn render(self, area: Rect, buf: &mut Buffer)
+     where
+          Self: Sized,
+     {
+          todo!()
+     }
 }
 
 pub struct HelpView {}
 
+impl Widget for HelpView {
+     fn render(self, area: Rect, buf: &mut Buffer)
+     where
+          Self: Sized,
+     {
+          todo!()
+     }
+}
+
 pub struct HistoryView {}
 
+impl Widget for HistoryView {
+     fn render(self, area: Rect, buf: &mut Buffer)
+     where
+          Self: Sized,
+     {
+          todo!()
+     }
+}
+
 pub struct OptionsView {}
+
+impl Widget for OptionsView {
+     fn render(self, area: Rect, buf: &mut Buffer)
+     where
+          Self: Sized,
+     {
+          todo!()
+     }
+}

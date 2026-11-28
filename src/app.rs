@@ -33,19 +33,19 @@ impl Input {
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum SelectionState {
      #[default]
-     Moving,
-     Holding,
-     Dropped,
+     Free,
+     Active,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Selection {
      pub position: board::Position,
+     pub holding: Option<board::Position>,
      pub state: SelectionState,
 }
 
 impl Selection {
-     pub fn handle_events(&mut self, input: &Input, game: &chess::Chess) {
+     pub fn handle_events(&mut self, input: &Input, game: &mut chess::Chess) {
           if input.get_pressed("h") {
                self.position.col -= 1;
           }
@@ -75,6 +75,22 @@ impl Selection {
 
           self.position.row = self.position.row.clamp(0, game.board.rows() as isize - 1);
           self.position.col = self.position.col.clamp(0, game.board.cols() as isize - 1);
+
+          if input.get_pressed(" ") || input.get_pressed("i") {
+               match self.state {
+                    SelectionState::Free => {
+                         self.state = SelectionState::Active;
+                         self.holding = Some(self.position);
+                    }
+                    SelectionState::Active => {
+                         game.swap_pieces(self.position, self.holding.unwrap());
+                         self.state = SelectionState::Free;
+                         self.holding = None;
+                    }
+               }
+          }
+
+          if input.get_pressed("delete") {}
      }
 }
 
@@ -93,8 +109,8 @@ impl App {
 
      pub fn run(&mut self, terminal: &mut DefaultTerminal) -> io::Result<()> {
           while !self.input.request_quit {
-               self.handle_events()?;
                terminal.draw(|frame| self.ui.draw(frame, self))?;
+               self.handle_events()?;
           }
 
           Ok(())
@@ -155,7 +171,7 @@ impl App {
                _ => {}
           };
 
-          self.cursor.handle_events(&self.input, &self.game);
+          self.cursor.handle_events(&self.input, &mut self.game);
 
           if self.input.key_pressed.contains("q") {
                self.input.request_quit = !self.input.request_quit;
