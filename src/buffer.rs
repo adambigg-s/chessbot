@@ -19,6 +19,15 @@ impl<const N: usize, T> Buffer<N, T> {
                 }
         }
 
+        pub fn new_init(shape: [usize; N], fill: T) -> Self
+        where
+                T: Clone,
+        {
+                let mut out = Self::new(shape);
+                out.items.fill(fill);
+                out
+        }
+
         pub fn from_parts<D>(shape: [usize; N], items: D) -> Self
         where
                 D: AsRef<[T]> + Into<Box<[T]>>,
@@ -69,7 +78,7 @@ impl<const N: usize, T> Buffer<N, T> {
                 &mut self.items[index]
         }
 
-        fn linearlize(&self, indices: [usize; N]) -> usize {
+        pub fn linearlize(&self, indices: [usize; N]) -> usize {
                 assert!(self.surrounds(indices));
                 let mut index = 0;
                 let mut stride = 1;
@@ -80,7 +89,18 @@ impl<const N: usize, T> Buffer<N, T> {
                 index
         }
 
-        fn surrounds(&self, indices: [usize; N]) -> bool {
+        pub fn delinearlize(&self, mut index: usize) -> [usize; N] {
+                assert!(self.shape.iter().product::<usize>() > index);
+                let mut out = [0; N];
+                (0..N).rev().for_each(|dim| {
+                        let modifier = self.shape[0..dim].iter().product::<usize>();
+                        out[dim] = index / modifier;
+                        index -= out[dim] * modifier;
+                });
+                out
+        }
+
+        pub fn surrounds(&self, indices: [usize; N]) -> bool {
                 (0..N).all(|idx| indices[idx] < self.shape[idx])
         }
 }
@@ -110,5 +130,26 @@ impl<const N: usize, T> ops::Deref for Buffer<N, T> {
 impl<const N: usize, T> ops::DerefMut for Buffer<N, T> {
         fn deref_mut(&mut self) -> &mut Self::Target {
                 &mut self.items
+        }
+}
+
+#[cfg(test)]
+mod tests {
+        use super::*;
+
+        #[test]
+        fn linearize_order() {
+                let buffer = Buffer::new_init([10, 10, 10], 0);
+                assert!(buffer.linearlize([1, 0, 0]) == 1);
+                assert!(buffer.linearlize([0, 1, 0]) == 10);
+                assert!(buffer.linearlize([0, 0, 1]) == 100);
+        }
+
+        #[test]
+        fn delinearize_order() {
+                let buffer = Buffer::new_init([10, 10, 10], 0);
+                assert!(buffer.delinearlize(1) == [1, 0, 0]);
+                assert!(buffer.delinearlize(10) == [0, 1, 0]);
+                assert!(buffer.delinearlize(100) == [0, 0, 1]);
         }
 }

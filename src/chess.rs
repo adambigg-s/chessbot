@@ -1,0 +1,143 @@
+use std::fmt;
+
+use crate::board;
+use crate::piece;
+
+pub const BOARD_RANK: usize = 8;
+pub const BOARD_FILE: usize = 8;
+pub const BOARD_SIZE: usize = 64;
+
+pub const BOARD_INIT_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+
+pub trait FromFenString
+where
+        Self: Sized,
+{
+        fn from_fen(fen: &str) -> anyhow::Result<Self>;
+}
+
+#[repr(u8)]
+#[enumflags2::bitflags]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum EnPassant {
+        None,
+        White,
+        Black,
+}
+
+#[repr(u8)]
+#[enumflags2::bitflags]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum CanCastle {
+        None,
+        WhiteQueen,
+        WhiteKing,
+        BlackQueen,
+        BlackKing,
+}
+
+#[derive(Debug, Clone)]
+pub struct Chess {
+        board: board::Board<Option<piece::Piece>>,
+        active: piece::Side,
+        en_passant_flags: enumflags2::BitFlags<EnPassant>,
+        can_castle_flags: enumflags2::BitFlags<CanCastle>,
+}
+
+impl Chess {
+        pub fn new() -> Self {
+                Self::default()
+        }
+}
+
+impl Default for Chess {
+        fn default() -> Self {
+                Self {
+                        board: board::Board::new(BOARD_RANK, BOARD_FILE),
+                        active: piece::Side::Either,
+                        en_passant_flags: EnPassant::None.into(),
+                        can_castle_flags: CanCastle::None.into(),
+                }
+        }
+}
+
+impl FromFenString for Chess {
+        fn from_fen(fen: &str) -> anyhow::Result<Self> {
+                let mut out = Self::new();
+                out.board.fill(None);
+
+                let mut splits = fen.split_whitespace();
+
+                let mut index = 0;
+                for chr in splits.next().unwrap().chars() {
+                        if chr == '/' {
+                                continue;
+                        } else if chr.is_alphabetic() {
+                                let [file, rank] = out.board.delinearlize(index);
+                                let piece = piece::Piece::try_from(chr)?;
+                                out.board.set(rank, file, Some(piece));
+
+                                index += 1;
+                        } else if chr.is_alphanumeric() {
+                                let num = chr
+                                        .to_digit(10)
+                                        .ok_or(anyhow::anyhow!("Error parsing {} as digit", chr))?;
+
+                                index += num as usize;
+                        }
+                }
+
+                for chr in splits.next().unwrap().chars() {
+                        match chr {
+                                'w' => out.active = piece::Side::White,
+                                'b' => out.active = piece::Side::Black,
+                                _ => continue,
+                        }
+                }
+
+                for chr in splits.next().unwrap_or("").chars() {
+                        match chr {
+                                'Q' => out.can_castle_flags |= CanCastle::WhiteQueen,
+                                'K' => out.can_castle_flags |= CanCastle::WhiteKing,
+                                'q' => out.can_castle_flags |= CanCastle::BlackQueen,
+                                'k' => out.can_castle_flags |= CanCastle::BlackKing,
+                                _ => continue,
+                        }
+                }
+
+                match splits.next().unwrap_or("") {
+                        "-" => {}
+                        en_passant => {
+                                _ = en_passant;
+                                todo!()
+                        }
+                }
+
+                Ok(out)
+        }
+}
+
+impl fmt::Display for Chess {
+        fn fmt(&self, fmt: &mut fmt::Formatter) -> fmt::Result {
+                for row in (0..self.board.rows()).rev() {
+                        for col in 0..self.board.cols() {
+                                write!(
+                                        fmt,
+                                        "{}",
+                                        if (row + col).is_multiple_of(2) {
+                                                format!("\x1b[48;2;{};{};{}m", 32, 32, 32)
+                                        } else {
+                                                format!("\x1b[48;2;{};{};{}m", 128, 128, 128)
+                                        }
+                                )?;
+
+                                match self.board.get(row, col) {
+                                        Some(piece) => write!(fmt, "{} ", piece)?,
+                                        None => write!(fmt, "  ")?,
+                                }
+                        }
+                        writeln!(fmt, "\x1b[0m")?;
+                }
+                Ok(())
+        }
+}
