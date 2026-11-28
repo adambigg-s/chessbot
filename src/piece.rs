@@ -17,53 +17,39 @@ pub enum Class {
         King,
 }
 
+impl TryFrom<char> for Class {
+        type Error = anyhow::Error;
+
+        fn try_from(value: char) -> Result<Self, Self::Error> {
+                Ok(match value.to_ascii_lowercase() {
+                        'p' => Class::Pawn,
+                        'r' => Class::Rook,
+                        'b' => Class::Bishop,
+                        'n' => Class::Knight,
+                        'q' => Class::Queen,
+                        'k' => Class::King,
+                        _ => return Err(anyhow::anyhow!("Error parsing: {} as piece", value)),
+                })
+        }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Piece {
-        class: Class,
-        side: Side,
+        pub class: Class,
+        pub side: Side,
 }
 
 impl TryFrom<char> for Piece {
         type Error = anyhow::Error;
 
         fn try_from(value: char) -> Result<Self, Self::Error> {
-                if value.is_lowercase() {
-                        Ok(Piece {
-                                class: match value {
-                                        'p' => Class::Pawn,
-                                        'r' => Class::Rook,
-                                        'b' => Class::Bishop,
-                                        'n' => Class::Knight,
-                                        'q' => Class::Queen,
-                                        'k' => Class::King,
-                                        _ => {
-                                                return Err(anyhow::anyhow!(
-                                                        "Error parsing: {} as piece",
-                                                        value
-                                                ));
-                                        }
-                                },
-                                side: Side::Black,
-                        })
-                } else {
-                        Ok(Piece {
-                                class: match value.to_ascii_lowercase() {
-                                        'p' => Class::Pawn,
-                                        'r' => Class::Rook,
-                                        'b' => Class::Bishop,
-                                        'n' => Class::Knight,
-                                        'q' => Class::Queen,
-                                        'k' => Class::King,
-                                        _ => {
-                                                return Err(anyhow::anyhow!(
-                                                        "Error parsing: {} as piece",
-                                                        value
-                                                ));
-                                        }
-                                },
-                                side: Side::White,
-                        })
-                }
+                Ok(Piece {
+                        class: Class::try_from(value)?,
+                        side: match value.is_lowercase() {
+                                true => Side::Black,
+                                false => Side::White,
+                        },
+                })
         }
 }
 

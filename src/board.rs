@@ -1,6 +1,38 @@
-use std::ops;
+use std::{ops, str};
 
 use crate::buffer;
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Position {
+        pub row: usize,
+        pub col: usize,
+}
+
+impl str::FromStr for Position {
+    type Err = anyhow::Error;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+                if value.chars().count() > 2 {
+                        anyhow::bail!("&str is too long for ACN");
+                }
+                let mut chars = value.chars();
+                let file = chars
+                        .next()
+                        .ok_or(anyhow::anyhow!("Can't parse file {}", value))?
+                        as usize
+                        - 'a' as usize;
+                let rank = chars
+                        .next()
+                        .ok_or(anyhow::anyhow!("Can't parse rank {}", value))?
+                        .to_digit(10)
+                        .ok_or(anyhow::anyhow!("Error parsing {} as digit", value))?
+                        as usize;
+                Ok(Position {
+                        row: rank,
+                        col: file,
+                })
+        }
+}
 
 #[derive(Debug, Clone)]
 pub struct Board<T> {

@@ -1,4 +1,5 @@
 use std::fmt;
+use std::str::FromStr;
 
 use crate::board;
 use crate::piece;
@@ -6,6 +7,8 @@ use crate::piece;
 pub const BOARD_RANK: usize = 8;
 pub const BOARD_FILE: usize = 8;
 pub const BOARD_SIZE: usize = 64;
+pub const HALFMOVE_START: usize = 0;
+pub const FULLMOVE_START: usize = 1;
 
 pub const BOARD_INIT_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
@@ -38,16 +41,21 @@ pub enum CanCastle {
 
 #[derive(Debug, Clone)]
 pub struct Chess {
-        board: board::Board<Option<piece::Piece>>,
-        active: piece::Side,
-        en_passant_flags: enumflags2::BitFlags<EnPassant>,
-        can_castle_flags: enumflags2::BitFlags<CanCastle>,
+        pub board: board::Board<Option<piece::Piece>>,
+        pub active: piece::Side,
+        pub en_passant: Option<board::Position>,
+        pub en_passant_flags: enumflags2::BitFlags<EnPassant>,
+        pub can_castle_flags: enumflags2::BitFlags<CanCastle>,
+        pub halfmove_clock: usize,
+        pub fullmove_clock: usize,
 }
 
 impl Chess {
         pub fn new() -> Self {
                 Self::default()
         }
+
+        pub fn turn(&mut self) {}
 }
 
 impl Default for Chess {
@@ -55,8 +63,11 @@ impl Default for Chess {
                 Self {
                         board: board::Board::new(BOARD_RANK, BOARD_FILE),
                         active: piece::Side::Either,
+                        en_passant: None,
                         en_passant_flags: EnPassant::None.into(),
                         can_castle_flags: CanCastle::None.into(),
+                        halfmove_clock: HALFMOVE_START,
+                        fullmove_clock: FULLMOVE_START,
                 }
         }
 }
@@ -108,9 +119,28 @@ impl FromFenString for Chess {
                 match splits.next().unwrap_or("") {
                         "-" => {}
                         en_passant => {
-                                _ = en_passant;
-                                todo!()
+                                let position = board::Position::from_str(en_passant)?;
+                                if let Some(piece) = out.board.get(position.row, position.col) {
+                                        match piece.side {
+                                                piece::Side::Either => {}
+                                                piece::Side::White => {
+                                                        out.en_passant_flags |= EnPassant::White
+                                                }
+                                                piece::Side::Black => {
+                                                        out.en_passant_flags |= EnPassant::Black
+                                                }
+                                        }
+                                }
+                                out.en_passant = Some(position);
                         }
+                }
+
+                if let Some(half_moves) = splits.next() {
+                        out.halfmove_clock = half_moves.parse().unwrap_or(out.halfmove_clock);
+                }
+
+                if let Some(full_moves) = splits.next() {
+                        out.fullmove_clock = full_moves.parse().unwrap_or(out.fullmove_clock);
                 }
 
                 Ok(out)
@@ -138,6 +168,7 @@ impl fmt::Display for Chess {
                         }
                         writeln!(fmt, "\x1b[0m")?;
                 }
+
                 Ok(())
         }
 }

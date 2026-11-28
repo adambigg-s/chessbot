@@ -10,11 +10,7 @@ pub struct Stack<const N: usize, T> {
 
 impl<const N: usize, T> Stack<N, T> {
         pub fn new() -> Self {
-                Self {
-                        len: 0,
-                        cap: N,
-                        items: [const { mem::MaybeUninit::uninit() }; N],
-                }
+                Self::default()
         }
 
         pub fn from_parts(len: usize, items: [T; N]) -> Self {
@@ -57,6 +53,16 @@ impl<const N: usize, T> Stack<N, T> {
         pub fn peek(&self) -> &T {
                 assert!(!self.is_empty());
                 unsafe { self.items[self.len - 1].assume_init_ref() }
+        }
+}
+
+impl<const N: usize, T> Default for Stack<N, T> {
+        fn default() -> Self {
+                Self {
+                        len: 0,
+                        cap: N,
+                        items: [const { mem::MaybeUninit::uninit() }; N],
+                }
         }
 }
 
