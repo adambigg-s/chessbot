@@ -8,6 +8,7 @@ use crate::piece;
 pub const BOARD_RANK: usize = 8;
 pub const BOARD_FILE: usize = 8;
 pub const BOARD_SIZE: usize = 64;
+
 pub const HALFMOVE_START: usize = 0;
 pub const FULLMOVE_START: usize = 1;
 
@@ -42,12 +43,13 @@ pub enum CanCastle {
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ActionResponse {
+     Rejected { message: String },
+     None,
+     Holding,
      CaptureMove,
      NonCaptureMove,
      EnPassant,
      Castle,
-     NonMoveAccepted,
-     MoveRejected { message: String },
 }
 
 #[derive(Debug, Clone)]
@@ -59,6 +61,7 @@ pub struct Chess {
      pub can_castle_flags: enumflags2::BitFlags<CanCastle>,
      pub halfmove_clock: usize,
      pub fullmove_clock: usize,
+     pub captures: Vec<piece::Piece>,
 }
 
 impl Chess {
@@ -85,7 +88,7 @@ impl Chess {
      // }
 
      pub fn complete_bot_action(&mut self) -> ActionResponse {
-          ActionResponse::MoveRejected { message: "Bot isn't implemented yet :(".to_string() }
+          ActionResponse::Rejected { message: "Bot isn't implemented yet :(".to_string() }
      }
 
      pub fn complete_player_action(
@@ -94,16 +97,47 @@ impl Chess {
           action: app::ActionRequest,
      ) -> ActionResponse {
           match action {
-               app::ActionRequest::None => return ActionResponse::NonMoveAccepted,
+               app::ActionRequest::None => ActionResponse::None,
                app::ActionRequest::Hold => {
                     let proposed_hold = cursor.position;
                     if self.board.get(proposed_hold.row as usize, proposed_hold.col as usize).is_some() {
-                         return ActionResponse::NonMoveAccepted;
+                         return ActionResponse::Holding;
+                    }
+                    ActionResponse::None
+               }
+               app::ActionRequest::Drop => {
+                    let app::SelectionState::Active { holding: proposed_start } = cursor.state else {
+                         return ActionResponse::Rejected {
+                              message: "Attempted to drop piece w/o holding".to_string(),
+                         };
+                    };
+                    let proposed_end = cursor.position;
+
+                    let piece0 = self.board.get(proposed_start.row as usize, proposed_start.col as usize);
+                    let piece1 = self.board.get(proposed_end.row as usize, proposed_end.col as usize);
+
+                    match (piece0, piece1) {
+                         (None, None) => ActionResponse::None,
+                         (None, Some(_)) => ActionResponse::None,
+                         (Some(_), None) => {
+                              self.swap_pieces(proposed_start, proposed_end);
+                              ActionResponse::NonCaptureMove
+                         }
+                         (Some(a), Some(b)) => {
+                              if a.side == b.side {
+                                   return ActionResponse::Rejected {
+                                        message: "Can't take own piece".to_string(),
+                                   };
+                              }
+
+                              self.captures.push(*b);
+                              self.board.set(proposed_end.row as usize, proposed_end.col as usize, None);
+                              self.swap_pieces(proposed_start, proposed_end);
+                              ActionResponse::CaptureMove
+                         }
                     }
                }
-               app::ActionRequest::Drop => todo!(),
           }
-          todo!()
      }
 }
 
@@ -117,6 +151,7 @@ impl Default for Chess {
                can_castle_flags: enumflags2::BitFlags::empty(),
                halfmove_clock: HALFMOVE_START,
                fullmove_clock: FULLMOVE_START,
+               captures: Vec::new(),
           }
      }
 }

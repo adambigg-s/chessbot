@@ -90,24 +90,11 @@ impl Selection {
                }
           }
 
+          if input.get_pressed("esc") {
+               self.state = SelectionState::Free;
+          }
+
           ActionRequest::None
-
-          // if input.get_pressed(" ") || input.get_pressed("i") {
-          //      match self.state {
-          //           SelectionState::Free => {
-          //                if game.board.get(self.position.row as usize, self.position.col as usize).is_none() {
-          //                     return;
-          //                }
-          //                self.state = SelectionState::Active { holding: self.position };
-          //           }
-          //           SelectionState::Active { holding } => {
-          //                game.swap_pieces(self.position, holding);
-          //                self.state = SelectionState::Free;
-          //           }
-          //      }
-          // }
-
-          // if input.get_pressed("delete") {}
      }
 
      fn clamp_board(&mut self, rows: usize, cols: usize) {
@@ -136,9 +123,24 @@ impl App {
                self.handle_events();
 
                let action =
-                   self.cursor.handle_events(&self.input, self.game.board.rows(), self.game.board.cols());
-              let reponse = self.game.complete_player_action(&self.cursor, action);
+                    self.cursor.handle_events(&self.input, self.game.board.rows(), self.game.board.cols());
+               let response = self.game.complete_player_action(&self.cursor, action);
 
+               match response {
+                    chess::ActionResponse::Rejected { .. } => {}
+                    chess::ActionResponse::None => {}
+                    chess::ActionResponse::CaptureMove => {
+                         self.cursor.state = SelectionState::Free;
+                    }
+                    chess::ActionResponse::NonCaptureMove => {
+                         self.cursor.state = SelectionState::Free;
+                    }
+                    chess::ActionResponse::EnPassant => {}
+                    chess::ActionResponse::Castle => {}
+                    chess::ActionResponse::Holding => {
+                         self.cursor.state = SelectionState::Active { holding: self.cursor.position };
+                    }
+               }
           }
 
           Ok(())
@@ -164,7 +166,6 @@ impl App {
                     event::KeyCode::BackTab => {}
                     event::KeyCode::Insert => {}
                     event::KeyCode::Null => {}
-                    event::KeyCode::Esc => {}
                     event::KeyCode::CapsLock => {}
                     event::KeyCode::ScrollLock => {}
                     event::KeyCode::NumLock => {}
@@ -175,6 +176,17 @@ impl App {
                     event::KeyCode::Delete => {}
                     event::KeyCode::F(_) => {}
                     event::KeyCode::Media(_) => {}
+                    event::KeyCode::Esc => match key_event.kind {
+                         event::KeyEventKind::Press => {
+                              self.input.key_pressed.insert("esc".to_string());
+                              self.input.key_released.remove("esc");
+                         }
+                         event::KeyEventKind::Release => {
+                              self.input.key_released.insert("esc".to_string());
+                              self.input.key_pressed.remove("esc");
+                         }
+                         _ => {}
+                    },
                     event::KeyCode::Left => match key_event.kind {
                          event::KeyEventKind::Press => {
                               self.input.key_pressed.insert("left".to_string());

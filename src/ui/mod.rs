@@ -7,6 +7,7 @@ use ratatui::widgets::*;
 use crate::app;
 use crate::board;
 use crate::chess;
+use crate::piece;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Theme {
@@ -50,10 +51,14 @@ impl Default for UserInterface {
 
 impl UserInterface {
      pub fn draw(&self, frame: &mut Frame, app: &app::App) {
-          frame.render_widget(
-               &BoardView { game: &app.game, cursor: &app.cursor, theme: &self.theme },
-               frame.area(),
-          );
+          let [left, right] = Layout::horizontal([
+               Constraint::Percentage(self.hsplit_board_main),
+               Constraint::Percentage(100 - self.hsplit_board_main),
+          ])
+          .areas(frame.area());
+
+          frame.render_widget(&BoardView { game: &app.game, cursor: &app.cursor, theme: &self.theme }, left);
+          frame.render_widget(&CapturedView { captures: &app.game.captures }, right);
      }
 }
 
@@ -114,14 +119,57 @@ impl<'r> Widget for &BoardView<'r> {
      }
 }
 
-pub struct CapturedView {}
+pub struct CapturedView<'r> {
+     captures: &'r Vec<piece::Piece>,
+}
 
-impl Widget for CapturedView {
+impl<'r> CapturedView<'r> {
+     fn sort_captures(&self) -> (Vec<piece::Piece>, Vec<piece::Piece>) {
+          let (mut white, mut black) = (Vec::new(), Vec::new());
+          self.captures
+               .iter()
+               .filter(|piece| piece.side == piece::Side::White)
+               .for_each(|&piece| white.push(piece));
+          self.captures
+               .iter()
+               .filter(|piece| piece.side == piece::Side::Black)
+               .for_each(|&piece| white.push(piece));
+          white.sort_unstable();
+          black.sort_unstable();
+
+          (white, black)
+     }
+}
+
+impl<'r> Widget for &CapturedView<'r> {
      fn render(self, area: Rect, buf: &mut Buffer)
      where
           Self: Sized,
      {
-          todo!()
+          let mut title = Line::from("Captured Pieces").italic();
+          let mut block = Block::new().title(title.centered());
+
+          let (white, black) = self.sort_captures();
+
+          let mut text = Text::default();
+
+          let mut line = Line::default();
+          for cap in white {
+               let chr = format!("{} ", cap);
+               line.push_span(Span::from(chr));
+          }
+          text.push_line(line);
+
+          text.push_line(Line::from(""));
+
+          let mut line = Line::default();
+          for cap in black {
+               let chr = format!("{} ", cap);
+               line.push_span(Span::from(chr));
+          }
+          text.push_line(line);
+
+          Paragraph::new(text).centered().block(block).render(area, buf);
      }
 }
 
