@@ -1,8 +1,7 @@
 use std::fmt;
 use std::str::FromStr;
 
-use enumflags2::BitFlags;
-
+use crate::app;
 use crate::board;
 use crate::piece;
 
@@ -41,6 +40,16 @@ pub enum CanCastle {
      BlackKing,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ActionResponse {
+     CaptureMove,
+     NonCaptureMove,
+     EnPassant,
+     Castle,
+     NonMoveAccepted,
+     MoveRejected { message: String },
+}
+
 #[derive(Debug, Clone)]
 pub struct Chess {
      pub board: board::Board<Option<piece::Piece>>,
@@ -63,6 +72,39 @@ impl Chess {
           self.board
                .swap(start.row as usize, start.col as usize, end.row as usize, end.col as usize);
      }
+
+     // pub fn attempt_move(&mut self, start: board::Position, end: board::Position) -> MoveResponse {
+     //      let mut out = MoveResponse {
+     //           moved: todo!(),
+     //           from: todo!(),
+     //           to: todo!(),
+     //           captured: todo!(),
+     //           side_moved: todo!(),
+     //      };
+     //      out
+     // }
+
+     pub fn complete_bot_action(&mut self) -> ActionResponse {
+          ActionResponse::MoveRejected { message: "Bot isn't implemented yet :(".to_string() }
+     }
+
+     pub fn complete_player_action(
+          &mut self,
+          cursor: &app::Selection,
+          action: app::ActionRequest,
+     ) -> ActionResponse {
+          match action {
+               app::ActionRequest::None => return ActionResponse::NonMoveAccepted,
+               app::ActionRequest::Hold => {
+                    let proposed_hold = cursor.position;
+                    if self.board.get(proposed_hold.row as usize, proposed_hold.col as usize).is_some() {
+                         return ActionResponse::NonMoveAccepted;
+                    }
+               }
+               app::ActionRequest::Drop => todo!(),
+          }
+          todo!()
+     }
 }
 
 impl Default for Chess {
@@ -71,8 +113,8 @@ impl Default for Chess {
                board: board::Board::new(BOARD_RANK, BOARD_FILE),
                active: piece::Side::Either,
                en_passant: None,
-               en_passant_flags: BitFlags::empty(),
-               can_castle_flags: BitFlags::empty(),
+               en_passant_flags: enumflags2::BitFlags::empty(),
+               can_castle_flags: enumflags2::BitFlags::empty(),
                halfmove_clock: HALFMOVE_START,
                fullmove_clock: FULLMOVE_START,
           }
@@ -161,7 +203,6 @@ impl FenSerializable for Chess {
                     if empty_tiles != 0 {
                          out.push_str(&empty_tiles.to_string());
                          empty_tiles = 0;
-                         continue;
                     }
 
                     let piece = self
@@ -169,6 +210,9 @@ impl FenSerializable for Chess {
                          .get(row, col)
                          .ok_or(anyhow::anyhow!("There should have been a piece here"))?;
                     out.push(piece.try_into()?);
+               }
+               if empty_tiles != 0 {
+                    out.push_str(&empty_tiles.to_string());
                }
                out.push('/');
           }
@@ -249,15 +293,16 @@ mod tests {
 
      use super::*;
 
+     pub const FEN_TEST_STRING_1: &str = "4k2r/6r1/8/8/8/8/3R4/R3K3 w Qk - 0 1";
+     pub const FEN_TEST_STRING_2: &str = "8/8/8/4p1K1/2k1P3/8/8/8 b - - 0 1";
+
      fn assert_assist(board: &Chess, rank: usize, file: char, class: piece::Class, side: piece::Side) {
           assert!(board.board.get_acn(rank, file).unwrap() == piece::Piece { class, side })
      }
 
      #[test]
      fn fen_parse_1() {
-          pub const FEN_TEST_STRING: &str = "8/8/8/4p1K1/2k1P3/8/8/8 b - - 0 1";
-
-          let board = Chess::from_fen(FEN_TEST_STRING).unwrap();
+          let board = Chess::from_fen(FEN_TEST_STRING_2).unwrap();
 
           assert!(board.active == piece::Side::Black);
           assert!(board.en_passant.is_none());
@@ -271,9 +316,7 @@ mod tests {
 
      #[test]
      fn fen_parse_2() {
-          pub const FEN_TEST_STRING: &str = "4k2r/6r1/8/8/8/8/3R4/R3K3 w Qk - 0 1";
-
-          let board = Chess::from_fen(FEN_TEST_STRING).unwrap();
+          let board = Chess::from_fen(FEN_TEST_STRING_1).unwrap();
 
           assert!(board.active == piece::Side::White);
           assert!(board.en_passant.is_none());
@@ -285,5 +328,19 @@ mod tests {
           assert_assist(&board, 8, 'e', King, Black);
           assert_assist(&board, 7, 'g', Rook, Black);
           assert_assist(&board, 8, 'h', Rook, Black);
+     }
+
+     #[test]
+     fn fen_serialize_1() {
+          let board = Chess::from_fen(FEN_TEST_STRING_1).unwrap();
+          let ser = board.to_fen().unwrap();
+          assert!(ser == FEN_TEST_STRING_1);
+     }
+
+     #[test]
+     fn fen_serialize_2() {
+          let board = Chess::from_fen(FEN_TEST_STRING_2).unwrap();
+          let ser = board.to_fen().unwrap();
+          assert!(ser == FEN_TEST_STRING_2);
      }
 }

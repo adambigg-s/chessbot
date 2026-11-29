@@ -30,67 +30,89 @@ impl Input {
      }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ActionRequest {
+     None,
+     Hold,
+     Drop,
+}
+
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum SelectionState {
      #[default]
      Free,
-     Active,
+     Active {
+          holding: board::Position,
+     },
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Selection {
      pub position: board::Position,
-     pub holding: Option<board::Position>,
      pub state: SelectionState,
 }
 
 impl Selection {
-     pub fn handle_events(&mut self, input: &Input, game: &mut chess::Chess) {
-          if input.get_pressed("h") {
+     pub fn handle_events(&mut self, input: &Input, rows: usize, cols: usize) -> ActionRequest {
+          if input.get_pressed("h") || input.get_pressed("left") {
                self.position.col -= 1;
           }
-          if input.get_pressed("l") {
+          if input.get_pressed("l") || input.get_pressed("right") {
                self.position.col += 1;
           }
-          if input.get_pressed("j") {
+          if input.get_pressed("j") || input.get_pressed("down") {
                self.position.row += 1;
           }
-          if input.get_pressed("k") {
+          if input.get_pressed("k") || input.get_pressed("up") {
                self.position.row -= 1;
           }
 
-          if input.get_pressed("a") && input.get_pressed("left shift") {
-               self.position.col += game.board.cols() as isize;
+          if input.get_pressed("a") && input.get_pressed("shift") {
+               self.position.col += cols as isize;
           }
-          if input.get_pressed("i") && input.get_pressed("left shift") {
-               self.position.col -= game.board.cols() as isize;
-          }
-
-          if input.get_pressed("left control") && input.get_pressed("d") {
-               self.position.row += game.board.rows() as isize;
-          }
-          if input.get_pressed("left control") && input.get_pressed("u") {
-               self.position.row += game.board.rows() as isize;
+          if input.get_pressed("i") && input.get_pressed("shift") {
+               self.position.col -= cols as isize;
           }
 
-          self.position.row = self.position.row.clamp(0, game.board.rows() as isize - 1);
-          self.position.col = self.position.col.clamp(0, game.board.cols() as isize - 1);
+          if input.get_pressed("control") && input.get_pressed("d") {
+               self.position.row += rows as isize;
+          }
+          if input.get_pressed("control") && input.get_pressed("u") {
+               self.position.row += rows as isize;
+          }
+
+          self.clamp_board(rows, cols);
 
           if input.get_pressed(" ") || input.get_pressed("i") {
                match self.state {
-                    SelectionState::Free => {
-                         self.state = SelectionState::Active;
-                         self.holding = Some(self.position);
-                    }
-                    SelectionState::Active => {
-                         game.swap_pieces(self.position, self.holding.unwrap());
-                         self.state = SelectionState::Free;
-                         self.holding = None;
-                    }
+                    SelectionState::Free => return ActionRequest::Hold,
+                    SelectionState::Active { .. } => return ActionRequest::Drop,
                }
           }
 
-          if input.get_pressed("delete") {}
+          ActionRequest::None
+
+          // if input.get_pressed(" ") || input.get_pressed("i") {
+          //      match self.state {
+          //           SelectionState::Free => {
+          //                if game.board.get(self.position.row as usize, self.position.col as usize).is_none() {
+          //                     return;
+          //                }
+          //                self.state = SelectionState::Active { holding: self.position };
+          //           }
+          //           SelectionState::Active { holding } => {
+          //                game.swap_pieces(self.position, holding);
+          //                self.state = SelectionState::Free;
+          //           }
+          //      }
+          // }
+
+          // if input.get_pressed("delete") {}
+     }
+
+     fn clamp_board(&mut self, rows: usize, cols: usize) {
+          self.position.row = self.position.row.clamp(0, rows as isize - 1);
+          self.position.col = self.position.col.clamp(0, cols as isize - 1);
      }
 }
 
@@ -110,22 +132,30 @@ impl App {
      pub fn run(&mut self, terminal: &mut DefaultTerminal) -> io::Result<()> {
           while !self.input.request_quit {
                terminal.draw(|frame| self.ui.draw(frame, self))?;
-               self.handle_events()?;
+               self.capture_events()?;
+               self.handle_events();
+
+               let action =
+                   self.cursor.handle_events(&self.input, self.game.board.rows(), self.game.board.cols());
+              let reponse = self.game.complete_player_action(&self.cursor, action);
+
           }
 
           Ok(())
      }
 
-     pub fn handle_events(&mut self) -> io::Result<()> {
+     pub fn handle_events(&mut self) {
+          if self.input.key_pressed.contains("q") {
+               self.input.request_quit = !self.input.request_quit;
+          }
+     }
+
+     pub fn capture_events(&mut self) -> io::Result<()> {
           #[allow(clippy::single_match)]
           match event::read()? {
                event::Event::Key(key_event) => match key_event.code {
                     event::KeyCode::Backspace => {}
                     event::KeyCode::Enter => {}
-                    event::KeyCode::Left => {}
-                    event::KeyCode::Right => {}
-                    event::KeyCode::Up => {}
-                    event::KeyCode::Down => {}
                     event::KeyCode::Home => {}
                     event::KeyCode::End => {}
                     event::KeyCode::PageUp => {}
@@ -145,36 +175,91 @@ impl App {
                     event::KeyCode::Delete => {}
                     event::KeyCode::F(_) => {}
                     event::KeyCode::Media(_) => {}
-                    event::KeyCode::Modifier(modif) => match key_event.kind {
+                    event::KeyCode::Left => match key_event.kind {
                          event::KeyEventKind::Press => {
-                              self.input.key_pressed.insert(modif.to_string().to_lowercase());
-                              self.input.key_released.remove(&modif.to_string().to_lowercase());
+                              self.input.key_pressed.insert("left".to_string());
+                              self.input.key_released.remove("left");
                          }
                          event::KeyEventKind::Release => {
-                              self.input.key_released.insert(modif.to_string().to_lowercase());
-                              self.input.key_pressed.remove(&modif.to_string().to_lowercase());
+                              self.input.key_released.insert("left".to_string());
+                              self.input.key_pressed.remove("left");
                          }
                          _ => {}
                     },
-                    event::KeyCode::Char(chr) => match key_event.kind {
+                    event::KeyCode::Right => match key_event.kind {
                          event::KeyEventKind::Press => {
-                              self.input.key_pressed.insert(chr.to_string());
-                              self.input.key_released.remove(&chr.to_string());
+                              self.input.key_pressed.insert("right".to_string());
+                              self.input.key_released.remove("right");
                          }
                          event::KeyEventKind::Release => {
-                              self.input.key_released.insert(chr.to_string());
-                              self.input.key_pressed.remove(&chr.to_string());
+                              self.input.key_released.insert("right".to_string());
+                              self.input.key_pressed.remove("right");
                          }
                          _ => {}
                     },
+                    event::KeyCode::Up => match key_event.kind {
+                         event::KeyEventKind::Press => {
+                              self.input.key_pressed.insert("up".to_string());
+                              self.input.key_released.remove("up");
+                         }
+                         event::KeyEventKind::Release => {
+                              self.input.key_released.insert("up".to_string());
+                              self.input.key_pressed.remove("up");
+                         }
+                         _ => {}
+                    },
+                    event::KeyCode::Down => match key_event.kind {
+                         event::KeyEventKind::Press => {
+                              self.input.key_pressed.insert("down".to_string());
+                              self.input.key_released.remove("down");
+                         }
+                         event::KeyEventKind::Release => {
+                              self.input.key_released.insert("down".to_string());
+                              self.input.key_pressed.remove("down");
+                         }
+                         _ => {}
+                    },
+
+                    event::KeyCode::Modifier(modif) => {
+                         match key_event.kind {
+                              event::KeyEventKind::Press => {
+                                   self.input.key_pressed.insert(modif.to_string().to_lowercase());
+                                   self.input.key_released.remove(&modif.to_string().to_lowercase());
+                              }
+                              event::KeyEventKind::Release => {
+                                   self.input.key_released.insert(modif.to_string().to_lowercase());
+                                   self.input.key_pressed.remove(&modif.to_string().to_lowercase());
+                              }
+                              _ => {}
+                         };
+                         panic!("MODIFIER KEY PRESSED");
+                    }
+                    event::KeyCode::Char(chr) => {
+                         match key_event.kind {
+                              event::KeyEventKind::Press => {
+                                   self.input.key_pressed.insert(chr.to_string());
+                                   self.input.key_released.remove(&chr.to_string());
+                              }
+                              event::KeyEventKind::Release => {
+                                   self.input.key_released.insert(chr.to_string());
+                                   self.input.key_pressed.remove(&chr.to_string());
+                              }
+                              _ => {}
+                         };
+                         match key_event.modifiers {
+                              event::KeyModifiers::SHIFT => {
+                                   self.input.key_pressed.insert("shift".to_string());
+                                   self.input.key_released.remove("shift");
+                              }
+                              event::KeyModifiers::CONTROL => {
+                                   self.input.key_pressed.insert("control".to_string());
+                                   self.input.key_released.remove("control");
+                              }
+                              _ => {}
+                         };
+                    }
                },
                _ => {}
-          };
-
-          self.cursor.handle_events(&self.input, &mut self.game);
-
-          if self.input.key_pressed.contains("q") {
-               self.input.request_quit = !self.input.request_quit;
           }
 
           Ok(())
