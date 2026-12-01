@@ -116,6 +116,10 @@ impl Chess {
                     let piece0 = self.board.get(proposed_start.row as usize, proposed_start.col as usize);
                     let piece1 = self.board.get(proposed_end.row as usize, proposed_end.col as usize);
 
+                    if !self.check_move_legal(proposed_start, proposed_end, *piece0, *piece1) {
+                         return ActionResponse::Rejected { message: "Move was deemed illegal".to_string() };
+                    }
+
                     match (piece0, piece1) {
                          (None, None) => ActionResponse::None,
                          (None, Some(_)) => ActionResponse::None,
@@ -123,14 +127,14 @@ impl Chess {
                               self.swap_pieces(proposed_start, proposed_end);
                               ActionResponse::NonCaptureMove
                          }
-                         (Some(a), Some(b)) => {
-                              if a.side == b.side {
+                         (Some(start), Some(end)) => {
+                              if start.side == end.side {
                                    return ActionResponse::Rejected {
                                         message: "Can't take own piece".to_string(),
                                    };
                               }
 
-                              self.captures.push(*b);
+                              self.captures.push(*end);
                               self.board.set(proposed_end.row as usize, proposed_end.col as usize, None);
                               self.swap_pieces(proposed_start, proposed_end);
                               ActionResponse::CaptureMove
@@ -138,6 +142,34 @@ impl Chess {
                     }
                }
           }
+     }
+
+     fn check_move_legal(
+          &self,
+          proposed_start: board::Position,
+          proposed_end: board::Position,
+          piece0: Option<piece::Piece>,
+          piece1: Option<piece::Piece>,
+     ) -> bool {
+          let Some(piece0) = piece0 else {
+               return false;
+          };
+
+          let capture = piece1.is_some();
+
+          // if piece0.side == piece1.side {
+          //      return false;
+          // }
+
+          let moveset = piece0.moveset();
+
+          if let Some(mv) = moveset.can_reach(proposed_start, proposed_end, capture)
+          /* && self.simulate_move() */
+          {
+               return true;
+          }
+
+          false
      }
 }
 

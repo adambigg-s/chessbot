@@ -1,5 +1,52 @@
 use std::fmt;
 
+use crate::board;
+use crate::stack;
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Move {
+     pub drow: i8,
+     pub dcol: i8,
+     pub limit: u8,
+}
+impl Move {
+     fn fills_delta(&self, delta: Move) -> bool {
+          for del in 0..self.limit.max(8) {
+               let ndrow = self.drow.saturating_mul(del as i8);
+               let ndcol = self.dcol.saturating_mul(del as i8);
+               if ndrow == delta.drow && ndcol == delta.dcol {
+                    return true;
+               }
+          }
+          false
+     }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct MoveSet {
+     pub normal: stack::Stack<8, Move>,
+     pub capture: stack::Stack<8, Move>,
+}
+
+impl MoveSet {
+     pub fn can_reach(&self, start: board::Position, end: board::Position, is_capture: bool) -> Option<Move> {
+          let moves = match is_capture {
+               true => self.normal,
+               false => self.capture,
+          };
+
+          let delta = Move { drow: (end.row - start.row) as i8, dcol: (end.col - start.col) as i8, limit: 8 };
+
+          for mv in moves.into_iter() {
+               if mv.fills_delta(delta) {
+                    return Some(mv);
+               }
+          }
+
+          None
+     }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Side {
      Either,
@@ -37,6 +84,129 @@ impl TryFrom<char> for Class {
 pub struct Piece {
      pub class: Class,
      pub side: Side,
+}
+
+impl Piece {
+     pub fn moveset(&self) -> MoveSet {
+          let mut normal = stack::Stack::new();
+          let mut capture = stack::Stack::new();
+
+          let mv = |drow, dcol, limit| Move { drow, dcol, limit };
+
+          match self.side {
+               Side::Either => unreachable!(),
+               Side::White => match self.class {
+                    Class::Pawn => {
+                         normal.push(mv(-1, 0, 2));
+                         capture.push(mv(-1, 1, 1));
+                         capture.push(mv(-1, -1, 1))
+                    }
+                    Class::Rook => {
+                         normal.push(mv(-1, 0, u8::MAX));
+                         normal.push(mv(1, 0, u8::MAX));
+                         normal.push(mv(0, -1, u8::MAX));
+                         normal.push(mv(0, 1, u8::MAX));
+                         capture = normal;
+                    }
+                    Class::Bishop => {
+                         normal.push(mv(-1, -1, u8::MAX));
+                         normal.push(mv(1, -1, u8::MAX));
+                         normal.push(mv(-1, 1, u8::MAX));
+                         normal.push(mv(1, 1, u8::MAX));
+                         capture = normal;
+                    }
+                    Class::Knight => {
+                         normal.push(mv(-2, 1, 1));
+                         normal.push(mv(-2, -1, 1));
+                         normal.push(mv(2, 1, 1));
+                         normal.push(mv(2, -1, 1));
+                         normal.push(mv(1, -2, 1));
+                         normal.push(mv(1, 2, 1));
+                         normal.push(mv(-1, -2, 1));
+                         normal.push(mv(-1, 2, 1));
+                         capture = normal;
+                    }
+                    Class::Queen => {
+                         normal.push(mv(-1, 0, u8::MAX));
+                         normal.push(mv(1, 0, u8::MAX));
+                         normal.push(mv(0, -1, u8::MAX));
+                         normal.push(mv(0, 1, u8::MAX));
+                         normal.push(mv(-1, -1, u8::MAX));
+                         normal.push(mv(1, -1, u8::MAX));
+                         normal.push(mv(-1, 1, u8::MAX));
+                         normal.push(mv(1, 1, u8::MAX));
+                         capture = normal;
+                    }
+                    Class::King => {
+                         normal.push(mv(-1, 0, 1));
+                         normal.push(mv(1, 0, 1));
+                         normal.push(mv(0, -1, 1));
+                         normal.push(mv(0, 1, 1));
+                         normal.push(mv(-1, -1, 1));
+                         normal.push(mv(1, -1, 1));
+                         normal.push(mv(-1, 1, 1));
+                         normal.push(mv(1, 1, 1));
+                         capture = normal;
+                    }
+               },
+               Side::Black => match self.class {
+                    Class::Pawn => {
+                         normal.push(mv(1, 0, 2));
+                         capture.push(mv(1, 1, 1));
+                         capture.push(mv(1, -1, 1))
+                    }
+                    Class::Rook => {
+                         normal.push(mv(-1, 0, u8::MAX));
+                         normal.push(mv(1, 0, u8::MAX));
+                         normal.push(mv(0, -1, u8::MAX));
+                         normal.push(mv(0, 1, u8::MAX));
+                         capture = normal;
+                    }
+                    Class::Bishop => {
+                         normal.push(mv(-1, -1, u8::MAX));
+                         normal.push(mv(1, -1, u8::MAX));
+                         normal.push(mv(-1, 1, u8::MAX));
+                         normal.push(mv(1, 1, u8::MAX));
+                         capture = normal;
+                    }
+                    Class::Knight => {
+                         normal.push(mv(-2, 1, 1));
+                         normal.push(mv(-2, -1, 1));
+                         normal.push(mv(2, 1, 1));
+                         normal.push(mv(2, -1, 1));
+                         normal.push(mv(1, -2, 1));
+                         normal.push(mv(1, 2, 1));
+                         normal.push(mv(-1, -2, 1));
+                         normal.push(mv(-1, 2, 1));
+                         capture = normal;
+                    }
+                    Class::Queen => {
+                         normal.push(mv(-1, 0, u8::MAX));
+                         normal.push(mv(1, 0, u8::MAX));
+                         normal.push(mv(0, -1, u8::MAX));
+                         normal.push(mv(0, 1, u8::MAX));
+                         normal.push(mv(-1, -1, u8::MAX));
+                         normal.push(mv(1, -1, u8::MAX));
+                         normal.push(mv(-1, 1, u8::MAX));
+                         normal.push(mv(1, 1, u8::MAX));
+                         capture = normal;
+                    }
+                    Class::King => {
+                         normal.push(mv(-1, 0, 1));
+                         normal.push(mv(1, 0, 1));
+                         normal.push(mv(0, -1, 1));
+                         normal.push(mv(0, 1, 1));
+                         normal.push(mv(-1, -1, 1));
+                         normal.push(mv(1, -1, 1));
+                         normal.push(mv(-1, 1, 1));
+                         normal.push(mv(1, 1, 1));
+                         capture = normal;
+                    }
+               },
+          }
+
+          MoveSet { normal, capture }
+     }
 }
 
 impl TryFrom<char> for Piece {

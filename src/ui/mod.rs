@@ -51,11 +51,17 @@ impl Default for UserInterface {
 
 impl UserInterface {
      pub fn draw(&self, frame: &mut Frame, app: &app::App) {
+          let title = Line::from(" 90 Elo Chess Bot ");
+          let block = Block::new().title(title).borders(Borders::ALL).border_set(border::DOUBLE);
+          block.render(frame.area(), frame.buffer_mut());
+
+          let inner_area = frame.area().inner(Margin::new(1, 1));
+
           let [left, right] = Layout::horizontal([
                Constraint::Percentage(self.hsplit_board_main),
                Constraint::Percentage(100 - self.hsplit_board_main),
           ])
-          .areas(frame.area());
+          .areas(inner_area);
 
           frame.render_widget(&BoardView { game: &app.game, cursor: &app.cursor, theme: &self.theme }, left);
           frame.render_widget(&CapturedView { captures: &app.game.captures }, right);
@@ -73,9 +79,6 @@ impl<'r> Widget for &BoardView<'r> {
      where
           Self: Sized,
      {
-          let title = Line::from(" 90 Elo Chess Engine ").bold();
-          let block = Block::bordered().title(title.centered()).border_set(border::DOUBLE);
-
           let mut text = Text::default();
           for row in 0..self.game.board.rows() {
                let mut line = Line::default();
@@ -115,7 +118,7 @@ impl<'r> Widget for &BoardView<'r> {
                text.push_line(line);
           }
 
-          Paragraph::new(text).centered().block(block).render(area, buf);
+          Paragraph::new(text).centered().render(area, buf);
      }
 }
 
@@ -133,9 +136,11 @@ impl<'r> CapturedView<'r> {
           self.captures
                .iter()
                .filter(|piece| piece.side == piece::Side::Black)
-               .for_each(|&piece| white.push(piece));
+               .for_each(|&piece| black.push(piece));
           white.sort_unstable();
           black.sort_unstable();
+          white.reverse();
+          black.reverse();
 
           (white, black)
      }
@@ -147,7 +152,7 @@ impl<'r> Widget for &CapturedView<'r> {
           Self: Sized,
      {
           let mut title = Line::from("Captured Pieces").italic();
-          let mut block = Block::new().title(title.centered());
+          let mut block = Block::new().title(title.left_aligned());
 
           let (white, black) = self.sort_captures();
 
@@ -160,8 +165,6 @@ impl<'r> Widget for &CapturedView<'r> {
           }
           text.push_line(line);
 
-          text.push_line(Line::from(""));
-
           let mut line = Line::default();
           for cap in black {
                let chr = format!("{} ", cap);
@@ -169,7 +172,7 @@ impl<'r> Widget for &CapturedView<'r> {
           }
           text.push_line(line);
 
-          Paragraph::new(text).centered().block(block).render(area, buf);
+          Paragraph::new(text).left_aligned().block(block).render(area, buf);
      }
 }
 
