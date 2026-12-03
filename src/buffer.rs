@@ -131,7 +131,7 @@ impl<const N: usize, T> ops::DerefMut for Buffer<N, T> {
 }
 
 #[cfg(test)]
-mod tests {
+mod buffer_tests {
      use super::*;
 
      #[test]

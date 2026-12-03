@@ -11,9 +11,9 @@ pub struct Move {
 }
 impl Move {
      fn fills_delta(&self, delta: Move) -> bool {
-          for del in 0..self.limit.max(8) {
-               let ndrow = self.drow.saturating_mul(del as i8);
-               let ndcol = self.dcol.saturating_mul(del as i8);
+          for del in 0..=self.limit.min(8) {
+               let ndrow = self.drow * del as i8;
+               let ndcol = self.dcol * del as i8;
                if ndrow == delta.drow && ndcol == delta.dcol {
                     return true;
                }
@@ -31,19 +31,14 @@ pub struct MoveSet {
 impl MoveSet {
      pub fn can_reach(&self, start: board::Position, end: board::Position, is_capture: bool) -> Option<Move> {
           let moves = match is_capture {
-               true => self.normal,
-               false => self.capture,
+               true => self.capture,
+               false => self.normal,
           };
 
-          let delta = Move { drow: (end.row - start.row) as i8, dcol: (end.col - start.col) as i8, limit: 8 };
+          let delta =
+               Move { drow: (end.row - start.row) as i8, dcol: (end.col - start.col) as i8, limit: u8::MAX };
 
-          for mv in moves.into_iter() {
-               if mv.fills_delta(delta) {
-                    return Some(mv);
-               }
-          }
-
-          None
+          moves.into_iter().find(|&mv| mv.fills_delta(delta)).copied()
      }
 }
 
@@ -87,11 +82,13 @@ pub struct Piece {
 }
 
 impl Piece {
-     pub fn moveset(&self) -> MoveSet {
+     pub const fn moveset(&self) -> MoveSet {
+          const fn mv(drow: i8, dcol: i8, limit: u8) -> Move {
+               Move { drow, dcol, limit }
+          }
+
           let mut normal = stack::Stack::new();
           let mut capture = stack::Stack::new();
-
-          let mv = |drow, dcol, limit| Move { drow, dcol, limit };
 
           match self.side {
                Side::Either => unreachable!(),

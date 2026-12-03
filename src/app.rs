@@ -6,6 +6,7 @@ use ratatui::*;
 
 use crate::board;
 use crate::chess;
+use crate::interface;
 use crate::ui::*;
 
 #[derive(Debug, Default)]
@@ -30,13 +31,6 @@ impl Input {
      }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum ActionRequest {
-     None,
-     Hold,
-     Drop,
-}
-
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum SelectionState {
      #[default]
@@ -53,7 +47,7 @@ pub struct Selection {
 }
 
 impl Selection {
-     pub fn handle_events(&mut self, input: &Input, rows: usize, cols: usize) -> ActionRequest {
+     pub fn handle_events(&mut self, input: &Input, rows: usize, cols: usize) -> interface::ActionRequest {
           if input.get_pressed("h") || input.get_pressed("left") {
                self.position.col -= 1;
           }
@@ -67,26 +61,26 @@ impl Selection {
                self.position.row -= 1;
           }
 
-          if input.get_pressed("a") && input.get_pressed("shift") {
-               self.position.col += cols as isize;
-          }
-          if input.get_pressed("i") && input.get_pressed("shift") {
-               self.position.col -= cols as isize;
-          }
+          // if input.get_pressed("a") && input.get_pressed("shift") {
+          //      self.position.col += cols as isize;
+          // }
+          // if input.get_pressed("i") && input.get_pressed("shift") {
+          //      self.position.col -= cols as isize;
+          // }
 
-          if input.get_pressed("control") && input.get_pressed("d") {
-               self.position.row += rows as isize;
-          }
-          if input.get_pressed("control") && input.get_pressed("u") {
-               self.position.row += rows as isize;
-          }
+          // if input.get_pressed("control") && input.get_pressed("d") {
+          //      self.position.row += rows as isize;
+          // }
+          // if input.get_pressed("control") && input.get_pressed("u") {
+          //      self.position.row += rows as isize;
+          // }
 
           self.clamp_board(rows, cols);
 
           if input.get_pressed(" ") || input.get_pressed("i") {
                match self.state {
-                    SelectionState::Free => return ActionRequest::Hold,
-                    SelectionState::Active { .. } => return ActionRequest::Drop,
+                    SelectionState::Free => return interface::ActionRequest::Hold,
+                    SelectionState::Active { .. } => return interface::ActionRequest::Drop,
                }
           }
 
@@ -94,7 +88,7 @@ impl Selection {
                self.state = SelectionState::Free;
           }
 
-          ActionRequest::None
+          interface::ActionRequest::None
      }
 
      fn clamp_board(&mut self, rows: usize, cols: usize) {
@@ -126,19 +120,28 @@ impl App {
                     self.cursor.handle_events(&self.input, self.game.board.rows(), self.game.board.cols());
                let response = self.game.complete_player_action(&self.cursor, action);
 
+               if self.input.get_pressed("p") {
+                    self.game.unmake_last();
+               }
+
                match response {
-                    chess::ActionResponse::Rejected { .. } => {}
-                    chess::ActionResponse::None => {}
-                    chess::ActionResponse::CaptureMove => {
-                         self.cursor.state = SelectionState::Free;
+                    interface::ActionResponse::Rejected { message } => {
+                         self.ui.hint_text = message;
                     }
-                    chess::ActionResponse::NonCaptureMove => {
+                    interface::ActionResponse::None => {}
+                    interface::ActionResponse::CaptureMove => {
                          self.cursor.state = SelectionState::Free;
+                         self.ui.hint_text.clear();
                     }
-                    chess::ActionResponse::EnPassant => {}
-                    chess::ActionResponse::Castle => {}
-                    chess::ActionResponse::Holding => {
+                    interface::ActionResponse::NonCaptureMove => {
+                         self.cursor.state = SelectionState::Free;
+                         self.ui.hint_text.clear();
+                    }
+                    interface::ActionResponse::EnPassant => {}
+                    interface::ActionResponse::Castle => {}
+                    interface::ActionResponse::Holding => {
                          self.cursor.state = SelectionState::Active { holding: self.cursor.position };
+                         self.ui.hint_text.clear();
                     }
                }
           }

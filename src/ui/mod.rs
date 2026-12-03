@@ -29,7 +29,7 @@ impl Default for Theme {
                board_black: Color::Rgb(118, 150, 86),
                board_white: Color::Rgb(238, 238, 210),
                board_capture: Color::Rgb(128, 128, 128),
-               board_free: Color::Rgb(128, 128, 128),
+               board_free: Color::Rgb(111, 210, 115),
                cursor_move: Color::Rgb(111, 115, 210),
                cursor_grab: Color::Rgb(210, 115, 111),
           }
@@ -40,31 +40,45 @@ impl Default for Theme {
 pub struct UserInterface {
      pub vsplit_board_main: u16,
      pub hsplit_board_main: u16,
+     pub hint_text: String,
      pub theme: Theme,
 }
 
 impl Default for UserInterface {
      fn default() -> Self {
-          Self { vsplit_board_main: 70, hsplit_board_main: 70, theme: Default::default() }
+          Self {
+               vsplit_board_main: 70,
+               hsplit_board_main: 70,
+               hint_text: Default::default(),
+               theme: Default::default(),
+          }
      }
 }
 
 impl UserInterface {
      pub fn draw(&self, frame: &mut Frame, app: &app::App) {
-          let title = Line::from(" 90 Elo Chess Bot ");
+          let title = Line::from(" 90 Elo Chess Bot ").centered();
           let block = Block::new().title(title).borders(Borders::ALL).border_set(border::DOUBLE);
           block.render(frame.area(), frame.buffer_mut());
 
           let inner_area = frame.area().inner(Margin::new(1, 1));
 
-          let [left, right] = Layout::horizontal([
+          let [q00, q11] = Layout::horizontal([
                Constraint::Percentage(self.hsplit_board_main),
                Constraint::Percentage(100 - self.hsplit_board_main),
           ])
           .areas(inner_area);
+          let [q11, q12] = Layout::vertical([
+               Constraint::Percentage(self.vsplit_board_main),
+               Constraint::Percentage(100 - self.vsplit_board_main),
+          ])
+          .areas(q11);
+          let [q11, qhist] = Layout::vertical([Constraint::Ratio(1, 2); 2]).areas(q11);
 
-          frame.render_widget(&BoardView { game: &app.game, cursor: &app.cursor, theme: &self.theme }, left);
-          frame.render_widget(&CapturedView { captures: &app.game.captures }, right);
+          frame.render_widget(&BoardView { game: &app.game, cursor: &app.cursor, theme: &self.theme }, q00);
+          frame.render_widget(&CapturedView { captures: &app.game.captures, theme: &self.theme }, q11);
+          frame.render_widget(&HelpView { hint_text: &self.hint_text }, q12);
+          frame.render_widget(&HistoryView { history: &app.game.history }, qhist);
      }
 }
 
@@ -79,14 +93,19 @@ impl<'r> Widget for &BoardView<'r> {
      where
           Self: Sized,
      {
+          let legal_moves = match self.cursor.state {
+               app::SelectionState::Free => Vec::new(),
+               app::SelectionState::Active { holding } => self.game.get_legal_moves(holding),
+          };
+
           let mut text = Text::default();
           for row in 0..self.game.board.rows() {
                let mut line = Line::default();
                #[allow(clippy::needless_late_init)]
                for col in 0..self.game.board.cols() {
-                    let fg;
-                    let bg;
-                    let chr;
+                    let mut fg;
+                    let mut bg;
+                    let mut chr;
                     if let Some(piece) = self.game.board.get(row, col) {
                          match piece.side {
                               crate::piece::Side::White => fg = self.theme.player_white,
@@ -100,14 +119,20 @@ impl<'r> Widget for &BoardView<'r> {
                     }
 
                     let curr_position = board::Position { row: row as isize, col: col as isize };
-                    if (app::SelectionState::Active { holding: curr_position }) == self.cursor.state {
-                         bg = self.theme.cursor_grab
-                    } else if curr_position == self.cursor.position {
-                         bg = self.theme.cursor_move;
-                    } else if (row + col).is_multiple_of(2) {
+                    if (row + col).is_multiple_of(2) {
                          bg = self.theme.board_black;
                     } else {
                          bg = self.theme.board_white;
+                    }
+
+                    if legal_moves.contains(&curr_position) {
+                         bg = self.theme.board_free;
+                    }
+                    if curr_position == self.cursor.position {
+                         bg = self.theme.cursor_move;
+                    }
+                    if (app::SelectionState::Active { holding: curr_position }) == self.cursor.state {
+                         bg = self.theme.cursor_grab
                     }
 
                     let span = Span::from(chr).style(Style::default().fg(fg).bg(bg));
@@ -124,6 +149,7 @@ impl<'r> Widget for &BoardView<'r> {
 
 pub struct CapturedView<'r> {
      captures: &'r Vec<piece::Piece>,
+     theme: &'r Theme,
 }
 
 impl<'r> CapturedView<'r> {
@@ -151,50 +177,61 @@ impl<'r> Widget for &CapturedView<'r> {
      where
           Self: Sized,
      {
-          let mut title = Line::from("Captured Pieces").italic();
-          let mut block = Block::new().title(title.left_aligned());
+          let mut title = Line::from("Captured Pieces").italic().left_aligned();
+          let mut block = Block::new().title(title).borders(Borders::LEFT).border_set(border::DOUBLE);
 
           let (white, black) = self.sort_captures();
 
-          let mut text = Text::default();
+          let mut text = Text::default().left_aligned();
 
-          let mut line = Line::default();
-          for cap in white {
-               let chr = format!("{} ", cap);
-               line.push_span(Span::from(chr));
+          if !white.is_empty() {
+               let mut line = Line::default().fg(self.theme.player_white);
+               for cap in white {
+                    let chr = format!("{} ", cap);
+                    line.push_span(Span::from(chr));
+               }
+               text.push_line(line);
           }
-          text.push_line(line);
 
-          let mut line = Line::default();
-          for cap in black {
-               let chr = format!("{} ", cap);
-               line.push_span(Span::from(chr));
+          if !black.is_empty() {
+               let mut line = Line::default().fg(self.theme.player_black);
+               for cap in black {
+                    let chr = format!("{} ", cap);
+                    line.push_span(Span::from(chr));
+               }
+               text.push_line(line);
           }
-          text.push_line(line);
 
+          Paragraph::new(text).block(block).render(area, buf);
+     }
+}
+
+pub struct HelpView<'r> {
+     hint_text: &'r str,
+}
+impl<'r> Widget for &HelpView<'r> {
+     fn render(self, area: Rect, buf: &mut Buffer)
+     where
+          Self: Sized,
+     {
+          let block = Block::new().borders(Borders::TOP | Borders::LEFT).border_set(border::DOUBLE);
+          let text = Text::from(self.hint_text);
           Paragraph::new(text).left_aligned().block(block).render(area, buf);
      }
 }
 
-pub struct HelpView {}
-
-impl Widget for HelpView {
-     fn render(self, area: Rect, buf: &mut Buffer)
-     where
-          Self: Sized,
-     {
-          todo!()
-     }
+pub struct HistoryView<'r> {
+     history: &'r Vec<chess::BoardAction>,
 }
 
-pub struct HistoryView {}
-
-impl Widget for HistoryView {
+impl<'r> Widget for &HistoryView<'r> {
      fn render(self, area: Rect, buf: &mut Buffer)
      where
           Self: Sized,
      {
-          todo!()
+          let text: Text = self.history.iter().map(|hist| Line::from(format!("{:?}", hist))).collect();
+          let block = Block::new().borders(Borders::TOP | Borders::LEFT).border_set(border::DOUBLE);
+          Paragraph::new(text).left_aligned().block(block).render(area, buf);
      }
 }
 

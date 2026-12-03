@@ -9,44 +9,56 @@ pub struct Stack<const N: usize, T> {
 }
 
 impl<const N: usize, T> Stack<N, T> {
-     pub fn new() -> Self {
-          Self::default()
+     pub const fn new() -> Self {
+          Self { len: 0, cap: N, items: [const { mem::MaybeUninit::uninit() }; N] }
      }
 
-     pub fn from_parts(len: usize, items: [T; N]) -> Self {
+     pub const fn from_parts(len: usize, items: [T; N]) -> Self
+     where
+          T: Copy,
+     {
           assert!(len < N);
-          Self { len, cap: N, items: items.map(|item| mem::MaybeUninit::new(item)) }
+
+          let mut wrapped_items = [mem::MaybeUninit::uninit(); N];
+
+          let mut idx = 0;
+          while idx < N {
+               wrapped_items[idx] = mem::MaybeUninit::new(items[idx]);
+               idx += 1;
+          }
+
+          Self { len, cap: N, items: wrapped_items }
      }
 
-     pub fn len(&self) -> usize {
+     pub const fn len(&self) -> usize {
           self.len
      }
 
-     pub fn cap(&self) -> usize {
+     pub const fn cap(&self) -> usize {
           self.cap
      }
 
-     pub fn is_empty(&self) -> bool {
+     pub const fn is_empty(&self) -> bool {
           self.len == 0
      }
 
-     pub fn is_full(&self) -> bool {
+     pub const fn is_full(&self) -> bool {
           self.len == N
      }
 
-     pub fn push(&mut self, item: T) {
+     pub const fn push(&mut self, item: T) {
           assert!(!self.is_full());
           self.items[self.len] = mem::MaybeUninit::new(item);
           self.len += 1;
      }
 
-     pub fn pop(&mut self) -> T {
+     pub const fn pop(&mut self) -> T {
           assert!(!self.is_empty());
           self.len -= 1;
           unsafe { self.items[self.len].assume_init_read() }
      }
 
-     pub fn peek(&self) -> &T {
+     pub const fn peek(&self) -> &T {
           assert!(!self.is_empty());
           unsafe { self.items[self.len - 1].assume_init_ref() }
      }
@@ -54,7 +66,7 @@ impl<const N: usize, T> Stack<N, T> {
 
 impl<const N: usize, T> Default for Stack<N, T> {
      fn default() -> Self {
-          Self { len: 0, cap: N, items: [const { mem::MaybeUninit::uninit() }; N] }
+          Self::new()
      }
 }
 
@@ -77,7 +89,7 @@ where
      T: Copy,
 {
      fn clone(&self) -> Self {
-          Self { len: self.len.clone(), cap: self.cap.clone(), items: self.items.clone() }
+          *self
      }
 }
 
@@ -85,12 +97,23 @@ impl<'s, const N: usize, T> IntoIterator for &'s Stack<N, T>
 where
      T: Copy,
 {
-     type Item = T;
+     type Item = &'s T;
 
      type IntoIter = StackIter<'s, N, T>;
 
      fn into_iter(self) -> Self::IntoIter {
           StackIter { inner: self, index: 0 }
+     }
+}
+
+impl<const N: usize, T> FromIterator<T> for Stack<N, T> {
+     fn from_iter<I>(iter: I) -> Self
+     where
+          I: IntoIterator<Item = T>,
+     {
+          let mut out = Self::new();
+          iter.into_iter().for_each(|item| out.push(item));
+          out
      }
 }
 
@@ -103,7 +126,7 @@ impl<'s, const N: usize, T> Iterator for StackIter<'s, N, T>
 where
      T: Copy,
 {
-     type Item = T;
+     type Item = &'s T;
 
      fn next(&mut self) -> Option<Self::Item> {
           if self.index == self.inner.len() {
@@ -111,6 +134,36 @@ where
           }
 
           self.index += 1;
-          Some(self.inner[self.index - 1])
+          Some(unsafe { self.inner.items[self.index - 1].assume_init_ref() })
+     }
+}
+
+#[cfg(test)]
+mod tests {
+     use super::*;
+
+     #[test]
+     fn stack_iter() {
+          let mut stack = Stack::<3, i32>::new();
+          stack.push(1);
+          stack.push(2);
+          stack.push(3);
+
+          let mut iter = stack.into_iter();
+
+          assert!(iter.next() == Some(&1));
+          assert!(iter.next() == Some(&2));
+          assert!(iter.next() == Some(&3));
+          assert!(stack.is_full());
+     }
+
+     #[test]
+     fn stack_from_iter() {
+          let mut stack = Stack::<3, i32>::from_iter([1, 2, 3]);
+
+          assert!(stack.pop() == 3);
+          assert!(stack.pop() == 2);
+          assert!(stack.pop() == 1);
+          assert!(stack.is_empty());
      }
 }

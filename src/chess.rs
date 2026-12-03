@@ -1,8 +1,8 @@
 use std::fmt;
-use std::str::FromStr;
 
 use crate::app;
 use crate::board;
+use crate::interface;
 use crate::piece;
 
 pub const BOARD_RANK: usize = 8;
@@ -11,17 +11,6 @@ pub const BOARD_SIZE: usize = 64;
 
 pub const HALFMOVE_START: usize = 0;
 pub const FULLMOVE_START: usize = 1;
-
-pub const BOARD_INIT_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-
-pub trait FenSerializable
-where
-     Self: Sized,
-{
-     fn from_fen(fen: &str) -> anyhow::Result<Self>;
-
-     fn to_fen(&self) -> anyhow::Result<String>;
-}
 
 #[repr(u8)]
 #[enumflags2::bitflags]
@@ -42,14 +31,16 @@ pub enum CanCastle {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub enum ActionResponse {
-     Rejected { message: String },
-     None,
-     Holding,
-     CaptureMove,
-     NonCaptureMove,
-     EnPassant,
-     Castle,
+pub enum BoardAction {
+     NonCaptureMove {
+          start: board::Position,
+          end: board::Position,
+     },
+     CaptureMove {
+          start: board::Position,
+          end: board::Position,
+          piece: piece::Piece,
+     },
 }
 
 #[derive(Debug, Clone)]
@@ -62,14 +53,57 @@ pub struct Chess {
      pub halfmove_clock: usize,
      pub fullmove_clock: usize,
      pub captures: Vec<piece::Piece>,
+     pub history: Vec<BoardAction>,
 }
+
+impl Default for Chess {
+     fn default() -> Self {
+          Self {
+               board: board::Board::new(BOARD_RANK, BOARD_FILE),
+               active: piece::Side::Either,
+               en_passant: None,
+               en_passant_flags: enumflags2::BitFlags::empty(),
+               can_castle_flags: enumflags2::BitFlags::empty(),
+               halfmove_clock: HALFMOVE_START,
+               fullmove_clock: FULLMOVE_START,
+               captures: Vec::new(),
+               history: Vec::new(),
+          }
+     }
+}
+
+/* impl Chess {
+     pub fn make_move(&mut self, move: T) -> interface::ActionResponse {}
+
+     pub fn undo_move(&mut self) {}
+
+     pub fn legal_moves(&self, position: board::Position) -> Vec<board::Position> {}
+} */
 
 impl Chess {
      pub fn new() -> Self {
           Self::default()
      }
 
-     pub fn turn(&mut self) {}
+     pub fn turn(&mut self) {
+          self.halfmove_clock += 1;
+          self.fullmove_clock += self.halfmove_clock / 2;
+          self.active = match self.active {
+               piece::Side::Either => piece::Side::Either,
+               piece::Side::White => piece::Side::Black,
+               piece::Side::Black => piece::Side::White,
+          }
+     }
+
+     pub fn un_turn(&mut self) {
+          self.halfmove_clock -= 1;
+          self.fullmove_clock -= self.halfmove_clock / 2;
+          self.active = match self.active {
+               piece::Side::Either => piece::Side::Either,
+               piece::Side::White => piece::Side::Black,
+               piece::Side::Black => piece::Side::White,
+          }
+     }
 
      pub fn swap_pieces(&mut self, start: board::Position, end: board::Position) {
           self.board
@@ -87,61 +121,161 @@ impl Chess {
      //      out
      // }
 
-     pub fn complete_bot_action(&mut self) -> ActionResponse {
-          ActionResponse::Rejected { message: "Bot isn't implemented yet :(".to_string() }
+     pub fn complete_bot_action(&mut self) -> interface::ActionResponse {
+          interface::ActionResponse::Rejected { message: "Bot isn't implemented yet :(".to_string() }
+     }
+
+     pub fn check_in_check(&self) {
+          let mut king_pos = None;
+          for row in 0..self.board.rows() {
+               for col in 0..self.board.cols() {
+                    if let Some(piece) = self.board.get(row, col) {
+                         if piece.class == piece::Class::King {
+                              king_pos = Some(board::Position { row: row as isize, col: col as isize });
+                         }
+                    }
+               }
+          }
+
+          if let Some(pos) = king_pos {}
      }
 
      pub fn complete_player_action(
           &mut self,
           cursor: &app::Selection,
-          action: app::ActionRequest,
-     ) -> ActionResponse {
+          action: interface::ActionRequest,
+     ) -> interface::ActionResponse {
           match action {
-               app::ActionRequest::None => ActionResponse::None,
-               app::ActionRequest::Hold => {
+               interface::ActionRequest::None => interface::ActionResponse::None,
+               interface::ActionRequest::Hold => {
                     let proposed_hold = cursor.position;
-                    if self.board.get(proposed_hold.row as usize, proposed_hold.col as usize).is_some() {
-                         return ActionResponse::Holding;
+                    if let Some(piece) =
+                         self.board.get(proposed_hold.row as usize, proposed_hold.col as usize)
+                    {
+                         if piece.side == self.active {
+                              return interface::ActionResponse::Holding;
+                         } else {
+                              return interface::ActionResponse::Rejected {
+                                   message: "Not your turn".to_string(),
+                              };
+                         }
                     }
-                    ActionResponse::None
+                    interface::ActionResponse::None
                }
-               app::ActionRequest::Drop => {
+               interface::ActionRequest::Drop => {
                     let app::SelectionState::Active { holding: proposed_start } = cursor.state else {
-                         return ActionResponse::Rejected {
+                         return interface::ActionResponse::Rejected {
                               message: "Attempted to drop piece w/o holding".to_string(),
                          };
                     };
                     let proposed_end = cursor.position;
+                    self.make_move(proposed_start, proposed_end)
+               }
+          }
+     }
 
-                    let piece0 = self.board.get(proposed_start.row as usize, proposed_start.col as usize);
-                    let piece1 = self.board.get(proposed_end.row as usize, proposed_end.col as usize);
+     pub fn make_move(
+          &mut self,
+          proposed_start: board::Position,
+          proposed_end: board::Position,
+     ) -> interface::ActionResponse {
+          let piece0 = *self.board.get(proposed_start.row as usize, proposed_start.col as usize);
+          let piece1 = *self.board.get(proposed_end.row as usize, proposed_end.col as usize);
 
-                    if !self.check_move_legal(proposed_start, proposed_end, *piece0, *piece1) {
-                         return ActionResponse::Rejected { message: "Move was deemed illegal".to_string() };
+          if !self.check_move_legal(proposed_start, proposed_end, piece0, piece1) {
+               return interface::ActionResponse::Rejected { message: "Move was deemed illegal".to_string() };
+          }
+
+          match (piece0, piece1) {
+               (None, None) => interface::ActionResponse::None,
+               (None, Some(_)) => interface::ActionResponse::None,
+               (Some(_), None) => {
+                    self.swap_pieces(proposed_start, proposed_end);
+
+                    self.history
+                         .push(BoardAction::NonCaptureMove { start: proposed_start, end: proposed_end });
+
+                    self.turn();
+
+                    interface::ActionResponse::NonCaptureMove
+               }
+               (Some(start), Some(end)) => {
+                    if start.side == end.side {
+                         return interface::ActionResponse::Rejected {
+                              message: "Can't take own piece".to_string(),
+                         };
                     }
 
-                    match (piece0, piece1) {
-                         (None, None) => ActionResponse::None,
-                         (None, Some(_)) => ActionResponse::None,
-                         (Some(_), None) => {
-                              self.swap_pieces(proposed_start, proposed_end);
-                              ActionResponse::NonCaptureMove
-                         }
-                         (Some(start), Some(end)) => {
-                              if start.side == end.side {
-                                   return ActionResponse::Rejected {
-                                        message: "Can't take own piece".to_string(),
-                                   };
-                              }
+                    self.captures.push(end);
+                    self.board.set(proposed_end.row as usize, proposed_end.col as usize, None);
+                    self.swap_pieces(proposed_start, proposed_end);
 
-                              self.captures.push(*end);
-                              self.board.set(proposed_end.row as usize, proposed_end.col as usize, None);
-                              self.swap_pieces(proposed_start, proposed_end);
-                              ActionResponse::CaptureMove
-                         }
+                    self.history.push(BoardAction::CaptureMove {
+                         start: proposed_start,
+                         end: proposed_end,
+                         piece: end,
+                    });
+
+                    self.turn();
+
+                    interface::ActionResponse::CaptureMove
+               }
+          }
+     }
+
+     pub fn unmake_last(&mut self) {
+          if let Some(last) = self.history.pop() {
+               match last {
+                    BoardAction::NonCaptureMove { start, end } => {
+                         self.swap_pieces(start, end);
+                         self.un_turn();
+                    }
+                    BoardAction::CaptureMove { start, end, piece } => {
+                         self.swap_pieces(start, end);
+                         self.board.set(end.row as usize, end.col as usize, Some(piece));
+                         self.un_turn();
                     }
                }
           }
+     }
+
+     pub fn unake_move(&mut self, start: board::Position, end: board::Position) -> interface::ActionResponse {
+          let Some(last) = self.history.pop() else {
+               return interface::ActionResponse::Rejected {
+                    message: "This move can't be undone".to_string(),
+               };
+          };
+
+          match last {
+               BoardAction::NonCaptureMove { start: mvstart, end: mvend } => {
+                    assert!(start == mvstart && end == mvend);
+                    self.swap_pieces(start, end);
+                    self.un_turn();
+                    interface::ActionResponse::NonCaptureMove
+               }
+               BoardAction::CaptureMove { start: mvstart, end: mvend, piece } => {
+                    assert!(start == mvstart && end == mvend);
+                    self.swap_pieces(start, end);
+                    self.board.set(end.row as usize, end.col as usize, Some(piece));
+                    self.un_turn();
+                    interface::ActionResponse::CaptureMove
+               }
+          }
+     }
+
+     pub fn get_legal_moves(&self, start: board::Position) -> Vec<board::Position> {
+          let mut out = Vec::new();
+          let piece0 = *self.board.get(start.row as usize, start.col as usize);
+          for row in 0..self.board.rows() {
+               for col in 0..self.board.cols() {
+                    let end = board::Position { row: row as isize, col: col as isize };
+                    let piece1 = *self.board.get(end.row as usize, end.col as usize);
+                    if self.check_move_legal(start, end, piece0, piece1) {
+                         out.push(end);
+                    }
+               }
+          }
+          out
      }
 
      fn check_move_legal(
@@ -155,175 +289,49 @@ impl Chess {
                return false;
           };
 
-          let capture = piece1.is_some();
+          if self.active != piece0.side {
+               return false;
+          }
 
-          // if piece0.side == piece1.side {
-          //      return false;
-          // }
+          let mut capture = false;
+          if let Some(piece1) = piece1 {
+               if piece0.side == piece1.side {
+                    return false;
+               }
+               capture = true;
+          }
 
           let moveset = piece0.moveset();
 
-          if let Some(mv) = moveset.can_reach(proposed_start, proposed_end, capture)
-          /* && self.simulate_move() */
-          {
+          if let Some(mv) = moveset.can_reach(proposed_start, proposed_end, capture) {
+               if piece0.class == piece::Class::Knight {
+                    return true;
+               }
+               if !self.cast_ray(proposed_start, proposed_end, mv) {
+                    return false;
+               }
                return true;
           }
 
           false
      }
-}
 
-impl Default for Chess {
-     fn default() -> Self {
-          Self {
-               board: board::Board::new(BOARD_RANK, BOARD_FILE),
-               active: piece::Side::Either,
-               en_passant: None,
-               en_passant_flags: enumflags2::BitFlags::empty(),
-               can_castle_flags: enumflags2::BitFlags::empty(),
-               halfmove_clock: HALFMOVE_START,
-               fullmove_clock: FULLMOVE_START,
-               captures: Vec::new(),
-          }
-     }
-}
+     fn cast_ray(&self, mut start: board::Position, end: board::Position, mv: piece::Move) -> bool {
+          loop {
+               if start == end {
+                    return true;
+               }
 
-impl FenSerializable for Chess {
-     fn from_fen(fen: &str) -> anyhow::Result<Self> {
-          let mut out = Self::new();
-          out.board.fill(None);
+               start.row += mv.drow as isize;
+               start.col += mv.dcol as isize;
 
-          let mut splits = fen.split_whitespace();
-
-          let mut index = 0;
-          for chr in splits.next().unwrap().chars() {
-               if chr == '/' {
-                    continue;
-               } else if chr.is_alphabetic() {
-                    let [file, rank] = out.board.delinearlize(index);
-                    let piece = piece::Piece::try_from(chr)?;
-                    out.board.set(rank, file, Some(piece));
-
-                    index += 1;
-               } else if chr.is_alphanumeric() {
-                    let num = chr.to_digit(10).ok_or(anyhow::anyhow!("Error parsing {} as digit", chr))?;
-
-                    index += num as usize;
+               if !self.board.surrounds([start.col as usize, start.row as usize]) {
+                    return false;
+               }
+               if self.board.get(start.row as usize, start.col as usize).is_some() && start != end {
+                    return false;
                }
           }
-
-          for chr in splits.next().unwrap_or("").chars() {
-               match chr {
-                    'w' => out.active = piece::Side::White,
-                    'b' => out.active = piece::Side::Black,
-                    _ => continue,
-               }
-          }
-
-          for chr in splits.next().unwrap_or("").chars() {
-               match chr {
-                    'Q' => out.can_castle_flags |= CanCastle::WhiteQueen,
-                    'K' => out.can_castle_flags |= CanCastle::WhiteKing,
-                    'q' => out.can_castle_flags |= CanCastle::BlackQueen,
-                    'k' => out.can_castle_flags |= CanCastle::BlackKing,
-                    _ => continue,
-               }
-          }
-
-          match splits.next().unwrap_or("") {
-               "-" => {}
-               "" => {}
-               en_passant => {
-                    let position = board::Position::from_str(en_passant)?;
-                    if let Some(piece) = out.board.get(position.row as usize, position.col as usize) {
-                         match piece.side {
-                              piece::Side::Either => {}
-                              piece::Side::White => out.en_passant_flags |= EnPassant::White,
-                              piece::Side::Black => out.en_passant_flags |= EnPassant::Black,
-                         }
-                    }
-                    out.en_passant = Some(position);
-               }
-          }
-
-          if let Some(half_moves) = splits.next() {
-               out.halfmove_clock = half_moves.parse().unwrap_or(out.halfmove_clock);
-          }
-
-          if let Some(full_moves) = splits.next() {
-               out.fullmove_clock = full_moves.parse().unwrap_or(out.fullmove_clock);
-          }
-
-          Ok(out)
-     }
-
-     fn to_fen(&self) -> anyhow::Result<String> {
-          let mut out = String::with_capacity(BOARD_SIZE * 2);
-
-          for row in 0..self.board.rows() {
-               let mut empty_tiles = 0;
-               for col in 0..self.board.cols() {
-                    if self.board.get(row, col).is_none() {
-                         empty_tiles += 1;
-                         continue;
-                    }
-                    if empty_tiles != 0 {
-                         out.push_str(&empty_tiles.to_string());
-                         empty_tiles = 0;
-                    }
-
-                    let piece = self
-                         .board
-                         .get(row, col)
-                         .ok_or(anyhow::anyhow!("There should have been a piece here"))?;
-                    out.push(piece.try_into()?);
-               }
-               if empty_tiles != 0 {
-                    out.push_str(&empty_tiles.to_string());
-               }
-               out.push('/');
-          }
-          out.pop();
-
-          out.push(' ');
-          match self.active {
-               piece::Side::Either => anyhow::bail!("This is invalid state"),
-               piece::Side::White => out.push('w'),
-               piece::Side::Black => out.push('b'),
-          }
-
-          out.push(' ');
-          let starting_len = out.len();
-          if self.can_castle_flags.contains(CanCastle::WhiteQueen) {
-               out.push('Q');
-          }
-          if self.can_castle_flags.contains(CanCastle::WhiteKing) {
-               out.push('K');
-          }
-          if self.can_castle_flags.contains(CanCastle::BlackQueen) {
-               out.push('q');
-          }
-          if self.can_castle_flags.contains(CanCastle::BlackKing) {
-               out.push('k');
-          }
-          if out.len() == starting_len {
-               out.push('-');
-          }
-
-          out.push(' ');
-          if let Some(en_passant) = self.en_passant {
-               out.push_str(&String::try_from(en_passant)?);
-          } else {
-               out.push('-');
-          }
-
-          out.push(' ');
-          out.push_str(&self.halfmove_clock.to_string());
-
-          out.push(' ');
-          out.push_str(&self.fullmove_clock.to_string());
-
-          Ok(out)
      }
 }
 
@@ -350,64 +358,5 @@ impl fmt::Display for Chess {
           }
 
           Ok(())
-     }
-}
-
-#[cfg(test)]
-mod tests {
-     use piece::Class::*;
-     use piece::Side::*;
-
-     use super::*;
-
-     pub const FEN_TEST_STRING_1: &str = "4k2r/6r1/8/8/8/8/3R4/R3K3 w Qk - 0 1";
-     pub const FEN_TEST_STRING_2: &str = "8/8/8/4p1K1/2k1P3/8/8/8 b - - 0 1";
-
-     fn assert_assist(board: &Chess, rank: usize, file: char, class: piece::Class, side: piece::Side) {
-          assert!(board.board.get_acn(rank, file).unwrap() == piece::Piece { class, side })
-     }
-
-     #[test]
-     fn fen_parse_1() {
-          let board = Chess::from_fen(FEN_TEST_STRING_2).unwrap();
-
-          assert!(board.active == piece::Side::Black);
-          assert!(board.en_passant.is_none());
-          assert!(board.en_passant_flags.is_empty());
-          assert!(board.can_castle_flags.is_empty());
-          assert_assist(&board, 4, 'c', King, Black);
-          assert_assist(&board, 5, 'e', Pawn, Black);
-          assert_assist(&board, 4, 'e', Pawn, White);
-          assert_assist(&board, 5, 'g', King, White);
-     }
-
-     #[test]
-     fn fen_parse_2() {
-          let board = Chess::from_fen(FEN_TEST_STRING_1).unwrap();
-
-          assert!(board.active == piece::Side::White);
-          assert!(board.en_passant.is_none());
-          assert!(board.en_passant_flags.is_empty());
-          assert!(board.can_castle_flags.contains(CanCastle::WhiteQueen | CanCastle::BlackKing));
-          assert_assist(&board, 1, 'a', Rook, White);
-          assert_assist(&board, 2, 'd', Rook, White);
-          assert_assist(&board, 1, 'e', King, White);
-          assert_assist(&board, 8, 'e', King, Black);
-          assert_assist(&board, 7, 'g', Rook, Black);
-          assert_assist(&board, 8, 'h', Rook, Black);
-     }
-
-     #[test]
-     fn fen_serialize_1() {
-          let board = Chess::from_fen(FEN_TEST_STRING_1).unwrap();
-          let ser = board.to_fen().unwrap();
-          assert!(ser == FEN_TEST_STRING_1);
-     }
-
-     #[test]
-     fn fen_serialize_2() {
-          let board = Chess::from_fen(FEN_TEST_STRING_2).unwrap();
-          let ser = board.to_fen().unwrap();
-          assert!(ser == FEN_TEST_STRING_2);
      }
 }
