@@ -63,13 +63,6 @@ impl FenSerializable for chess::Chess {
                "" => {}
                en_passant => {
                     let position = board::Position::from_str(en_passant)?;
-                    if let Some(piece) = out.board.get(position.row as usize, position.col as usize) {
-                         match piece.side {
-                              piece::Side::Either => {}
-                              piece::Side::White => out.en_passant_flags |= chess::EnPassant::White,
-                              piece::Side::Black => out.en_passant_flags |= chess::EnPassant::Black,
-                         }
-                    }
                     out.en_passant = Some(position);
                }
           }
@@ -177,7 +170,6 @@ mod tests {
 
           assert!(board.active == piece::Side::Black);
           assert!(board.en_passant.is_none());
-          assert!(board.en_passant_flags.is_empty());
           assert!(board.can_castle_flags.is_empty());
           assert_assist(&board, 4, 'c', King, Black);
           assert_assist(&board, 5, 'e', Pawn, Black);
@@ -191,7 +183,6 @@ mod tests {
 
           assert!(board.active == piece::Side::White);
           assert!(board.en_passant.is_none());
-          assert!(board.en_passant_flags.is_empty());
           assert!(board.can_castle_flags.contains(CanCastle::WhiteQueen | CanCastle::BlackKing));
           assert_assist(&board, 1, 'a', Rook, White);
           assert_assist(&board, 2, 'd', Rook, White);

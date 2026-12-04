@@ -78,7 +78,7 @@ impl UserInterface {
           frame.render_widget(&BoardView { game: &app.game, cursor: &app.cursor, theme: &self.theme }, q00);
           frame.render_widget(&CapturedView { captures: &app.game.captures, theme: &self.theme }, q11);
           frame.render_widget(&HelpView { hint_text: &self.hint_text }, q12);
-          frame.render_widget(&HistoryView { history: &app.game.history }, qhist);
+          frame.render_widget(&HistoryView { history: &app.game.history, len: app.game.history_ptr }, qhist);
      }
 }
 
@@ -222,6 +222,7 @@ impl<'r> Widget for &HelpView<'r> {
 
 pub struct HistoryView<'r> {
      history: &'r Vec<chess::BoardAction>,
+     len: usize,
 }
 
 impl<'r> Widget for &HistoryView<'r> {
@@ -229,7 +230,8 @@ impl<'r> Widget for &HistoryView<'r> {
      where
           Self: Sized,
      {
-          let text: Text = self.history.iter().map(|hist| Line::from(format!("{:?}", hist))).collect();
+          let text: Text =
+               self.history[..self.len].iter().map(|hist| Line::from(format!("{:?}", hist))).collect();
           let block = Block::new().borders(Borders::TOP | Borders::LEFT).border_set(border::DOUBLE);
           Paragraph::new(text).left_aligned().block(block).render(area, buf);
      }

@@ -1,13 +1,13 @@
 pub mod app;
 pub mod bitboard;
-pub mod evaluation;
 pub mod board;
 pub mod buffer;
 pub mod chess;
+pub mod evaluation;
 pub mod fen;
+pub mod interface;
 pub mod perft;
 pub mod piece;
-pub mod interface;
 pub mod stack;
 pub mod ui;
 
@@ -35,9 +35,20 @@ fn main() -> anyhow::Result<()> {
      dbg!(&app.game);
      fs::write("./saves/game.fen", app.game.to_fen()?)?;
 
-     println!("Perft score1: {}", perft::perft(&mut app.game, 1));
-     println!("Perft score2: {}", perft::perft(&mut app.game, 2));
-     println!("Perft score3: {}", perft::perft(&mut app.game, 3));
+     println!("Perftscore1: {}", perft::perft(&mut app.game, 1));
+     println!("Perftscore2: {}", perft::perft(&mut app.game, 2));
+     println!("Perftscore3: {}", perft::perft(&mut app.game, 3));
+     println!("Perftscore4: {}", perft::perft(&mut app.game, 4));
+     for row in 0..app.game.board.rows() {
+          for col in 0..app.game.board.cols() {
+               print!(
+                    "{}, ",
+                    app.game.get_legal_moves(board::Position { row: row as isize, col: col as isize }).len()
+               )
+          }
+          println!();
+     }
+     println!("{}", app.game);
 
      Ok(())
 }

@@ -1,25 +1,39 @@
 use crate::board;
+use crate::piece;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ActionRequest {
+     #[default]
      None,
-     Hold,
-     Drop,
+     Hold {
+          holding: board::Position,
+     },
+     Drop {
+          mv: Move,
+     },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Default, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ActionResponse {
-     Rejected { message: String },
+     #[default]
      None,
-     Holding,
-     CaptureMove,
-     NonCaptureMove,
-     EnPassant,
-     Castle,
+     Rejected {
+          message: String,
+     },
+     Holding {
+          holding: board::Position,
+     },
+     NonCaptureMove {
+          mv: Move,
+     },
+     CaptureMove {
+          mv: Move,
+          capture: piece::Piece,
+     },
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Move {
-     start: board::Position,
-     end: board::Position,
+     pub start: board::Position,
+     pub end: board::Position,
 }

@@ -1,3 +1,5 @@
+#![allow(unused)]
+
 use crate::board;
 use crate::piece;
 

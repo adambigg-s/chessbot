@@ -1,31 +1,71 @@
+use std::fmt;
+
 use crate::board;
 use crate::chess;
 use crate::fen::FenSerializable;
+use crate::interface;
+use crate::piece;
 
-pub fn perft(chess: &mut chess::Chess, depth: u64) -> u64 {
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct PerftResults {
+     nodes: u64,
+     captures: u64,
+}
+
+impl PerftResults {
+     fn merge(&mut self, other: PerftResults) {
+          self.nodes += other.nodes;
+          self.captures += other.captures;
+     }
+}
+
+impl fmt::Display for PerftResults {
+     fn fmt(&self, fmt: &mut fmt::Formatter) -> fmt::Result {
+          write!(fmt, "N:{}, C:{}", self.nodes, self.captures)
+     }
+}
+
+pub fn perft(chess: &mut chess::Chess, depth: u64) -> PerftResults {
      if depth == 0 {
-          return 1;
+          return PerftResults { nodes: 1, captures: 0 };
      }
 
-     let mut nodes = 0;
+     let mut res = PerftResults::default();
      for row in 0..chess.board.rows() {
           for col in 0..chess.board.cols() {
                let start = board::Position { row: row as isize, col: col as isize };
                let moves = chess.get_legal_moves(start);
-               for mv in moves {
-                    chess.make_move(start, mv);
-                    nodes += perft(chess, depth - 1);
-                    chess.unake_move(start, mv);
+               for end in moves {
+                    if let interface::ActionResponse::CaptureMove { .. } =
+                         chess.make_move(interface::Move { start, end }, false)
+                    {
+                         res.captures += 1
+                    }
+                    res.merge(perft(chess, depth - 1));
+                    chess.unmake_move();
                }
           }
      }
 
-     nodes
+     res
 }
 
 pub fn perft_fen(fen: &str, depth: u64) -> anyhow::Result<u64> {
      let mut board = chess::Chess::from_fen(fen)?;
-     Ok(perft(&mut board, depth))
+     Ok(perft(&mut board, depth).nodes)
+}
+
+impl chess::Chess {
+     pub fn for_each<F>(&self, func: F)
+     where
+          F: Fn(Option<piece::Piece>),
+     {
+          for row in 0..self.board.rows() {
+               for col in 0..self.board.cols() {
+                    func(*self.board.get(row, col))
+               }
+          }
+     }
 }
 
 #[cfg(test)]

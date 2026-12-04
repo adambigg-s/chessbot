@@ -12,7 +12,7 @@ impl<const N: usize, T> Buffer<N, T> {
           Self {
                shape,
                items: unsafe {
-                    mem::transmute::<Box<[mem::MaybeUninit<T>]>, Box<[T]>>(Box::<[T]>::new_uninit_slice(
+                    mem::transmute::<Box<[mem::MaybeUninit<T>]>, Box<[T]>>(Box::<[T]>::new_zeroed_slice(
                          shape.iter().product(),
                     ))
                },
