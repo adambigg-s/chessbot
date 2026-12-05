@@ -8,11 +8,13 @@ pub mod fen;
 pub mod interface;
 pub mod perft;
 pub mod piece;
+pub mod search;
 pub mod stack;
 pub mod ui;
 
 use std::env;
 use std::fs;
+use std::time;
 
 use log4rs::append::file;
 use log4rs::config;
@@ -38,10 +40,11 @@ fn main() -> anyhow::Result<()> {
 
      log::info!("Args: {:?}", &args[1..]);
 
-     let game = match args.get(1) {
+     let mut game = match args.get(1) {
           Some(fen_string) => chess::Chess::from_fen(fen_string)?,
           None => chess::Chess::from_fen(fen::BOARD_INIT_FEN)?,
      };
+     game.player_side = piece::Side::White;
 
      let mut app = app::App::from_game(game);
      ratatui::run(|terminal| app.run(terminal))?;
@@ -49,15 +52,35 @@ fn main() -> anyhow::Result<()> {
      dbg!(&app.game);
      fs::write("./saves/game.fen", app.game.to_fen()?)?;
 
+     let starting = time::Instant::now();
      println!("Perftscore1: {}", perft::perft(&mut app.game, 1));
+     println!("elapsed: {}", starting.elapsed().as_secs_f64());
+
+     let starting = time::Instant::now();
      println!("Perftscore2: {}", perft::perft(&mut app.game, 2));
-     println!("Perftscore3: {}", perft::perft(&mut app.game, 3));
-     println!("Perftscore4: {}", perft::perft(&mut app.game, 4));
+     println!("elapsed: {}", starting.elapsed().as_secs_f64());
+
+     // let starting = time::Instant::now();
+     // println!("Perftscore3: {}", perft::perft(&mut app.game, 3));
+     // println!("elapsed: {}", starting.elapsed().as_secs_f64());
+
+     // let starting = time::Instant::now();
+     // println!("Perftscore4: {}", perft::perft(&mut app.game, 4));
+     // println!("elapsed: {}", starting.elapsed().as_secs_f64());
+
+     // let starting = time::Instant::now();
+     // println!("Perftscore5: {}", perft::perft(&mut app.game, 5));
+     // println!("elapsed: {}", starting.elapsed().as_secs_f64());
+
+     // let starting = time::Instant::now();
+     // println!("Perftscore6: {}", perft::perft(&mut app.game, 6));
+     // println!("elapsed: {}", starting.elapsed().as_secs_f64());
+
      for row in 0..app.game.board.rows() {
           for col in 0..app.game.board.cols() {
                print!(
                     "{}, ",
-                    app.game.get_legal_moves(board::Position { row: row as isize, col: col as isize }).len()
+                    app.game.legal_moves_at(board::Position { row: row as isize, col: col as isize }).len()
                )
           }
           println!();

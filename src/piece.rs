@@ -251,22 +251,6 @@ impl Piece {
                }
           }
      }
-
-     pub fn en_passant_pawns(
-          &self,
-          moveset: &mut MoveSet,
-          position: board::Position,
-          en_passant: board::Position,
-     ) {
-          debug_assert!(self.class == Class::Pawn);
-
-          let drow = en_passant.row - position.row;
-          let dcol = en_passant.col - position.col;
-
-          if drow.abs() == 1 && dcol.abs() == 1 {
-               moveset.capture.push(Move { drow: drow as i8, dcol: dcol as i8, limit: 1 });
-          }
-     }
 }
 
 impl TryFrom<char> for Piece {

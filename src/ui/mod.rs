@@ -96,59 +96,112 @@ impl<'r> Widget for &BoardView<'r> {
           let mut game_clone = self.game.clone();
           let legal_moves = match self.cursor.state {
                app::SelectionState::Free => Vec::new(),
-               app::SelectionState::Active { holding } => game_clone.get_legal_moves(holding),
+               app::SelectionState::Active { holding } => game_clone.legal_moves_at(holding),
           };
 
           let mut text = Text::default();
-          for row in 0..self.game.board.rows() {
-               let mut line = Line::default();
-               #[allow(clippy::needless_late_init)]
-               for col in 0..self.game.board.cols() {
-                    let mut fg;
-                    let mut bg;
-                    let mut chr;
-                    if let Some(piece) = self.game.board.get(row, col) {
-                         match piece.side {
-                              crate::piece::Side::White => fg = self.theme.player_white,
-                              crate::piece::Side::Black => fg = self.theme.player_black,
-                              _ => unreachable!(),
-                         }
-                         chr = format!("{} ", piece);
-                    } else {
-                         fg = Color::Reset;
-                         chr = "  ".to_string();
-                    }
-
-                    let curr_position = board::Position { row: row as isize, col: col as isize };
-                    if (row + col).is_multiple_of(2) {
-                         bg = self.theme.board_black;
-                    } else {
-                         bg = self.theme.board_white;
-                    }
-
-                    if legal_moves.contains(&curr_position) {
-                         fg = self.theme.board_free;
+          if self.game.player_side == piece::Side::White {
+               for row in 0..self.game.board.rows() {
+                    let mut line = Line::default();
+                    #[allow(clippy::needless_late_init)]
+                    for col in 0..self.game.board.cols() {
+                         let mut fg;
+                         let mut bg;
+                         let mut chr;
                          if let Some(piece) = self.game.board.get(row, col) {
-                              if piece.side != self.game.active {
-                                   fg = self.theme.board_capture;
+                              match piece.side {
+                                   crate::piece::Side::White => fg = self.theme.player_white,
+                                   crate::piece::Side::Black => fg = self.theme.player_black,
+                                   _ => unreachable!(),
                               }
+                              chr = format!("{} ", piece);
                          } else {
-                              chr = " *".to_string();
+                              fg = Color::Reset;
+                              chr = "  ".to_string();
                          }
-                    }
-                    if curr_position == self.cursor.position {
-                         bg = self.theme.cursor_move;
-                    }
-                    if (app::SelectionState::Active { holding: curr_position }) == self.cursor.state {
-                         bg = self.theme.cursor_grab
+
+                         let curr_position = board::Position { row: row as isize, col: col as isize };
+                         if (row + col + 1).is_multiple_of(2) {
+                              bg = self.theme.board_black;
+                         } else {
+                              bg = self.theme.board_white;
+                         }
+
+                         if legal_moves.contains(&curr_position) {
+                              fg = self.theme.board_free;
+                              if let Some(piece) = self.game.board.get(row, col) {
+                                   if piece.side != self.game.active {
+                                        fg = self.theme.board_capture;
+                                   }
+                              } else {
+                                   chr = " *".to_string();
+                              }
+                         }
+                         if curr_position == self.cursor.position {
+                              bg = self.theme.cursor_move;
+                         }
+                         if (app::SelectionState::Active { holding: curr_position }) == self.cursor.state {
+                              bg = self.theme.cursor_grab
+                         }
+
+                         let span = Span::from(chr).style(Style::default().fg(fg).bg(bg));
+
+                         line.push_span(span);
                     }
 
-                    let span = Span::from(chr).style(Style::default().fg(fg).bg(bg));
-
-                    line.push_span(span);
+                    text.push_line(line);
                }
+          } else {
+               for row in (0..self.game.board.rows()).rev() {
+                    let mut line = Line::default();
+                    #[allow(clippy::needless_late_init)]
+                    for col in (0..self.game.board.cols()).rev() {
+                         let mut fg;
+                         let mut bg;
+                         let mut chr;
+                         if let Some(piece) = self.game.board.get(row, col) {
+                              match piece.side {
+                                   crate::piece::Side::White => fg = self.theme.player_white,
+                                   crate::piece::Side::Black => fg = self.theme.player_black,
+                                   _ => unreachable!(),
+                              }
+                              chr = format!("{} ", piece);
+                         } else {
+                              fg = Color::Reset;
+                              chr = "  ".to_string();
+                         }
 
-               text.push_line(line);
+                         let curr_position = board::Position { row: row as isize, col: col as isize };
+                         if (row + col + 1).is_multiple_of(2) {
+                              bg = self.theme.board_black;
+                         } else {
+                              bg = self.theme.board_white;
+                         }
+
+                         if legal_moves.contains(&curr_position) {
+                              fg = self.theme.board_free;
+                              if let Some(piece) = self.game.board.get(row, col) {
+                                   if piece.side != self.game.active {
+                                        fg = self.theme.board_capture;
+                                   }
+                              } else {
+                                   chr = " *".to_string();
+                              }
+                         }
+                         if curr_position == self.cursor.position {
+                              bg = self.theme.cursor_move;
+                         }
+                         if (app::SelectionState::Active { holding: curr_position }) == self.cursor.state {
+                              bg = self.theme.cursor_grab
+                         }
+
+                         let span = Span::from(chr).style(Style::default().fg(fg).bg(bg));
+
+                         line.push_span(span);
+                    }
+
+                    text.push_line(line);
+               }
           }
 
           Paragraph::new(text).centered().render(area, buf);

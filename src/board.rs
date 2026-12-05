@@ -21,12 +21,11 @@ impl str::FromStr for Position {
           let mut chars = value.chars();
           let file =
                chars.next().ok_or(anyhow::anyhow!("Can't parse file {}", value))? as isize - 'a' as isize;
-          let rank = chars
+          let rank = 8 - chars
                .next()
                .ok_or(anyhow::anyhow!("Can't parse rank {}", value))?
                .to_digit(10)
-               .ok_or(anyhow::anyhow!("Error parsing {} as digit", value))? as isize
-               - 1;
+               .ok_or(anyhow::anyhow!("Error parsing {} as digit", value))? as isize;
 
           Ok(Position { row: rank, col: file })
      }
@@ -38,7 +37,7 @@ impl TryFrom<Position> for String {
      fn try_from(value: Position) -> Result<Self, Self::Error> {
           let file = char::from_u32((value.col + 'a' as isize) as u32)
                .ok_or(anyhow::anyhow!("Can't parse as file {:?}", value))?;
-          let rank = value.row + 1;
+          let rank = 8 - value.row;
 
           Ok(format!("{}{}", file, rank))
      }
@@ -178,19 +177,19 @@ mod tests {
 
      #[test]
      fn acn_parse() -> anyhow::Result<()> {
-          assert2::assert!(Position::from_str("a1")? == Position { row: 0, col: 0 });
-          assert2::assert!(Position::from_str("a2")? == Position { row: 1, col: 0 });
-          assert2::assert!(Position::from_str("b1")? == Position { row: 0, col: 1 });
-          assert2::assert!(Position::from_str("h8")? == Position { row: 7, col: 7 });
+          assert2::assert!(Position::from_str("a1")? == Position { row: 7, col: 0 });
+          assert2::assert!(Position::from_str("a2")? == Position { row: 6, col: 0 });
+          assert2::assert!(Position::from_str("b1")? == Position { row: 7, col: 1 });
+          assert2::assert!(Position::from_str("h8")? == Position { row: 0, col: 7 });
           Ok(())
      }
 
      #[test]
      fn pos_parse() -> anyhow::Result<()> {
-          assert2::assert!(String::try_from(Position { row: 0, col: 0 })? == "a1");
-          assert2::assert!(String::try_from(Position { row: 1, col: 0 })? == "a2");
-          assert2::assert!(String::try_from(Position { row: 0, col: 1 })? == "b1");
-          assert2::assert!(String::try_from(Position { row: 7, col: 7 })? == "h8");
+          assert2::assert!(String::try_from(Position { row: 0, col: 0 })? == "a8");
+          assert2::assert!(String::try_from(Position { row: 1, col: 0 })? == "a7");
+          assert2::assert!(String::try_from(Position { row: 0, col: 1 })? == "b8");
+          assert2::assert!(String::try_from(Position { row: 7, col: 7 })? == "h1");
           Ok(())
      }
 

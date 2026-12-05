@@ -32,6 +32,13 @@ pub enum ActionResponse {
           mv: Move,
           capture: piece::Piece,
      },
+     Check {
+          side: piece::Side,
+     },
+     CheckMate {
+          side: piece::Side,
+     },
+     Stallmate,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
