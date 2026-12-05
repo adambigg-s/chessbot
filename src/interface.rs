@@ -1,3 +1,5 @@
+use std::fmt;
+
 use crate::board;
 use crate::piece;
 
@@ -36,4 +38,10 @@ pub enum ActionResponse {
 pub struct Move {
      pub start: board::Position,
      pub end: board::Position,
+}
+
+impl fmt::Display for Move {
+     fn fmt(&self, fmt: &mut fmt::Formatter) -> fmt::Result {
+          write!(fmt, "{}{}", self.start, self.end)
+     }
 }

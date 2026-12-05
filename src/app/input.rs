@@ -39,10 +39,13 @@ impl Input {
 
      pub fn capture_events(&mut self) -> io::Result<()> {
           self.clear();
-          while event::poll(app::WAIT_TIME)? {
-               if let event::Event::Key(key) = event::read()? {
-                    self.process(key);
-               }
+          // while event::poll(app::WAIT_TIME)? {
+          //      if let event::Event::Key(key) = event::read()? {
+          //           self.process(key);
+          //      }
+          // }
+          if let event::Event::Key(key) = event::read()? {
+               self.process(key);
           }
           Ok(())
      }

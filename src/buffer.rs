@@ -32,7 +32,7 @@ impl<const N: usize, T> Buffer<N, T> {
      where
           D: AsRef<[T]> + Into<Box<[T]>>,
      {
-          assert!(shape.iter().product::<usize>() == items.as_ref().len());
+          debug_assert!(shape.iter().product::<usize>() == items.as_ref().len());
           Self { shape, items: items.into() }
      }
 
@@ -76,7 +76,7 @@ impl<const N: usize, T> Buffer<N, T> {
      }
 
      pub fn linearlize(&self, indices: [usize; N]) -> usize {
-          assert!(self.surrounds(indices));
+          debug_assert!(self.surrounds(indices));
           let mut index = 0;
           let mut stride = 1;
           (0..N).for_each(|dim| {
@@ -87,7 +87,7 @@ impl<const N: usize, T> Buffer<N, T> {
      }
 
      pub fn delinearlize(&self, mut index: usize) -> [usize; N] {
-          assert!(self.shape.iter().product::<usize>() > index);
+          debug_assert!(self.shape.iter().product::<usize>() > index);
           let mut out = [0; N];
           (0..N).rev().for_each(|dim| {
                let modifier = self.shape[0..dim].iter().product::<usize>();

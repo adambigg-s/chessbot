@@ -1,3 +1,4 @@
+use std::fmt;
 use std::ops;
 use std::str;
 
@@ -40,6 +41,12 @@ impl TryFrom<Position> for String {
           let rank = value.row + 1;
 
           Ok(format!("{}{}", file, rank))
+     }
+}
+
+impl fmt::Display for Position {
+     fn fmt(&self, fmt: &mut fmt::Formatter) -> fmt::Result {
+          write!(fmt, "{}", String::try_from(*self).map_err(|_| fmt::Error)?)
      }
 }
 

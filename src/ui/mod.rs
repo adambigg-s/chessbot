@@ -24,14 +24,14 @@ pub struct Theme {
 impl Default for Theme {
      fn default() -> Self {
           Self {
-               player_white: Color::Rgb(32, 32, 32),
-               player_black: Color::Rgb(32, 32, 32),
-               board_black: Color::Rgb(118, 150, 86),
-               board_white: Color::Rgb(238, 238, 210),
-               board_capture: Color::Rgb(128, 128, 128),
+               player_white: Color::Rgb(16, 16, 16),
+               player_black: Color::Rgb(16, 16, 16),
+               board_black: Color::Rgb(149, 83, 59),
+               board_white: Color::Rgb(251, 194, 115),
+               board_capture: Color::Rgb(255, 23, 23),
                board_free: Color::Rgb(111, 210, 115),
-               cursor_move: Color::Rgb(111, 115, 210),
-               cursor_grab: Color::Rgb(210, 115, 111),
+               cursor_move: Color::Rgb(86, 119, 173),
+               cursor_grab: Color::Rgb(207, 118, 51),
           }
      }
 }
@@ -93,9 +93,10 @@ impl<'r> Widget for &BoardView<'r> {
      where
           Self: Sized,
      {
+          let mut game_clone = self.game.clone();
           let legal_moves = match self.cursor.state {
                app::SelectionState::Free => Vec::new(),
-               app::SelectionState::Active { holding } => self.game.get_legal_moves(holding),
+               app::SelectionState::Active { holding } => game_clone.get_legal_moves(holding),
           };
 
           let mut text = Text::default();
@@ -126,7 +127,14 @@ impl<'r> Widget for &BoardView<'r> {
                     }
 
                     if legal_moves.contains(&curr_position) {
-                         bg = self.theme.board_free;
+                         fg = self.theme.board_free;
+                         if let Some(piece) = self.game.board.get(row, col) {
+                              if piece.side != self.game.active {
+                                   fg = self.theme.board_capture;
+                              }
+                         } else {
+                              chr = " *".to_string();
+                         }
                     }
                     if curr_position == self.cursor.position {
                          bg = self.theme.cursor_move;
@@ -185,7 +193,7 @@ impl<'r> Widget for &CapturedView<'r> {
           let mut text = Text::default().left_aligned();
 
           if !white.is_empty() {
-               let mut line = Line::default().fg(self.theme.player_white);
+               let mut line = Line::default().fg(self.theme.board_white);
                for cap in white {
                     let chr = format!("{} ", cap);
                     line.push_span(Span::from(chr));
@@ -194,7 +202,7 @@ impl<'r> Widget for &CapturedView<'r> {
           }
 
           if !black.is_empty() {
-               let mut line = Line::default().fg(self.theme.player_black);
+               let mut line = Line::default().fg(self.theme.board_black);
                for cap in black {
                     let chr = format!("{} ", cap);
                     line.push_span(Span::from(chr));
@@ -230,8 +238,10 @@ impl<'r> Widget for &HistoryView<'r> {
      where
           Self: Sized,
      {
-          let text: Text =
-               self.history[..self.len].iter().map(|hist| Line::from(format!("{:?}", hist))).collect();
+          let text: Text = self.history[(self.len.saturating_sub(10))..self.len]
+               .iter()
+               .map(|hist| Line::from(format!("{}", hist)))
+               .collect();
           let block = Block::new().borders(Borders::TOP | Borders::LEFT).border_set(border::DOUBLE);
           Paragraph::new(text).left_aligned().block(block).render(area, buf);
      }

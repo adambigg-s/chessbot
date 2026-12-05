@@ -1,4 +1,5 @@
 use std::fmt;
+use std::slice;
 
 use crate::board;
 use crate::stack;
@@ -49,6 +50,16 @@ pub enum Side {
      Black,
 }
 
+impl Side {
+     pub fn opponent(&self) -> Self {
+          match self {
+               Side::Either => Side::Either,
+               Side::White => Side::Black,
+               Side::Black => Side::White,
+          }
+     }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Class {
      Pawn,
@@ -57,6 +68,24 @@ pub enum Class {
      Knight,
      Queen,
      King,
+}
+
+impl Class {
+     pub fn slides(&self) -> bool {
+          !matches!(self, Class::King | Class::Knight)
+     }
+
+     pub fn iter() -> slice::Iter<'static, Class> {
+          [
+               Class::Pawn,
+               Class::Rook,
+               Class::Bishop,
+               Class::Knight,
+               Class::Queen,
+               Class::King,
+          ]
+          .iter()
+     }
 }
 
 impl TryFrom<char> for Class {
@@ -94,7 +123,7 @@ impl Piece {
                Side::Either => unreachable!(),
                Side::White => match self.class {
                     Class::Pawn => {
-                         normal.push(mv(-1, 0, 2));
+                         normal.push(mv(-1, 0, 1));
                          capture.push(mv(-1, 1, 1));
                          capture.push(mv(-1, -1, 1))
                     }
@@ -148,7 +177,7 @@ impl Piece {
                },
                Side::Black => match self.class {
                     Class::Pawn => {
-                         normal.push(mv(1, 0, 2));
+                         normal.push(mv(1, 0, 1));
                          capture.push(mv(1, 1, 1));
                          capture.push(mv(1, -1, 1))
                     }
@@ -203,6 +232,40 @@ impl Piece {
           }
 
           MoveSet { normal, capture }
+     }
+
+     pub fn starting_pawns(&self, moveset: &mut MoveSet, position: board::Position) {
+          debug_assert!(self.class == Class::Pawn);
+
+          match self.side {
+               Side::Either => unreachable!(),
+               Side::White => {
+                    if position.row == 6 {
+                         moveset.normal.push(Move { drow: -1, dcol: 0, limit: 2 });
+                    }
+               }
+               Side::Black => {
+                    if position.row == 1 {
+                         moveset.normal.push(Move { drow: 1, dcol: 0, limit: 2 });
+                    }
+               }
+          }
+     }
+
+     pub fn en_passant_pawns(
+          &self,
+          moveset: &mut MoveSet,
+          position: board::Position,
+          en_passant: board::Position,
+     ) {
+          debug_assert!(self.class == Class::Pawn);
+
+          let drow = en_passant.row - position.row;
+          let dcol = en_passant.col - position.col;
+
+          if drow.abs() == 1 && dcol.abs() == 1 {
+               moveset.capture.push(Move { drow: drow as i8, dcol: dcol as i8, limit: 1 });
+          }
      }
 }
 

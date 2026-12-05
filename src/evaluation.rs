@@ -21,6 +21,6 @@ impl<'r> Evaluator<'r> {
                piece::Class::Knight => 330,
                piece::Class::Queen => 900,
                piece::Class::King => u64::MAX,
-          }
+        }
      }
 }

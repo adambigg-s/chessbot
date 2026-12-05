@@ -17,7 +17,7 @@ impl<const N: usize, T> Stack<N, T> {
      where
           T: Copy,
      {
-          assert!(len < N);
+          debug_assert!(len < N);
 
           let mut wrapped_items = [mem::MaybeUninit::uninit(); N];
 
@@ -47,19 +47,19 @@ impl<const N: usize, T> Stack<N, T> {
      }
 
      pub const fn push(&mut self, item: T) {
-          assert!(!self.is_full());
+          debug_assert!(!self.is_full());
           self.items[self.len] = mem::MaybeUninit::new(item);
           self.len += 1;
      }
 
      pub const fn pop(&mut self) -> T {
-          assert!(!self.is_empty());
+          debug_assert!(!self.is_empty());
           self.len -= 1;
           unsafe { self.items[self.len].assume_init_read() }
      }
 
      pub const fn peek(&self) -> &T {
-          assert!(!self.is_empty());
+          debug_assert!(!self.is_empty());
           unsafe { self.items[self.len - 1].assume_init_ref() }
      }
 }
