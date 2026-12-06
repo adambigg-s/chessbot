@@ -25,8 +25,8 @@ impl Move {
 
 #[derive(Debug, Clone, Copy)]
 pub struct MoveSet {
-     pub normal: stack::Stack<8, Move>,
-     pub capture: stack::Stack<8, Move>,
+     pub normal: stack::Stack<10, Move>,
+     pub capture: stack::Stack<10, Move>,
 }
 
 impl MoveSet {
@@ -48,6 +48,20 @@ pub enum Side {
      Either,
      White,
      Black,
+}
+
+impl fmt::Display for Side {
+     fn fmt(&self, fmt: &mut fmt::Formatter) -> fmt::Result {
+          write!(
+               fmt,
+               "{}",
+               match self {
+                    Side::Either => "Either",
+                    Side::White => "White",
+                    Side::Black => "Black",
+               }
+          )
+     }
 }
 
 impl Side {

@@ -239,14 +239,14 @@ impl<'r> Widget for &CapturedView<'r> {
           Self: Sized,
      {
           let mut title = Line::from("Captured Pieces").italic().left_aligned();
-          let mut block = Block::new().title(title).borders(Borders::LEFT).border_set(border::DOUBLE);
+          let mut block = Block::new().title(title).borders(Borders::ALL).border_set(border::PLAIN);
 
           let (white, black) = self.sort_captures();
 
           let mut text = Text::default().left_aligned();
 
           if !white.is_empty() {
-               let mut line = Line::default().fg(self.theme.board_white);
+               let mut line = Line::from("White: ").fg(self.theme.board_white);
                for cap in white {
                     let chr = format!("{} ", cap);
                     line.push_span(Span::from(chr));
@@ -255,7 +255,7 @@ impl<'r> Widget for &CapturedView<'r> {
           }
 
           if !black.is_empty() {
-               let mut line = Line::default().fg(self.theme.board_black);
+               let mut line = Line::from("Black: ").fg(self.theme.board_black);
                for cap in black {
                     let chr = format!("{} ", cap);
                     line.push_span(Span::from(chr));
@@ -275,7 +275,7 @@ impl<'r> Widget for &HelpView<'r> {
      where
           Self: Sized,
      {
-          let block = Block::new().borders(Borders::TOP | Borders::LEFT).border_set(border::DOUBLE);
+          let block = Block::new().borders(Borders::ALL).border_set(border::PLAIN);
           let text = Text::from(self.hint_text);
           Paragraph::new(text).left_aligned().block(block).render(area, buf);
      }
@@ -291,11 +291,12 @@ impl<'r> Widget for &HistoryView<'r> {
      where
           Self: Sized,
      {
-          let text: Text = self.history[(self.len.saturating_sub(10))..self.len]
+          let max_rows = area.height as usize - 1;
+          let text: Text = self.history[(self.len.saturating_sub(max_rows))..self.len]
                .iter()
                .map(|hist| Line::from(format!("{}", hist)))
                .collect();
-          let block = Block::new().borders(Borders::TOP | Borders::LEFT).border_set(border::DOUBLE);
+          let block = Block::new().borders(Borders::ALL).border_set(border::PLAIN);
           Paragraph::new(text).left_aligned().block(block).render(area, buf);
      }
 }

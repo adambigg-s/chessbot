@@ -17,3 +17,15 @@ ratatui = "0.30.2"
 
 [dev-dependencies]
 assert2 = "0.4.1"
+
+[profile.dev]
+debug = "full"
+strip = "none"
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.profiling]
+inherits = "release"
+debug = true
+

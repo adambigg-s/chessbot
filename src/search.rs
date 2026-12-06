@@ -1,11 +1,8 @@
-use rand::seq::SliceRandom;
-
 use crate::chess;
 use crate::evaluation;
 use crate::interface;
 
 const INF: i64 = 1e9 as i64;
-const MATE: i64 = 1e6 as i64;
 
 #[derive(Debug)]
 pub struct Search<'r, R> {
@@ -20,20 +17,21 @@ where
 {
      pub fn search(&mut self) -> Option<interface::Move> {
           let mut best = None;
-          let mut alpha = -INF;
 
-          let mut moves = self.game.legal_moves();
-          moves.shuffle(&mut self.rng);
-          for mv in self.game.legal_moves() {
+          let moves = self.game.legal_moves();
+
+          let mut max = -INF;
+          for mv in moves {
                self.game.make_move(mv, false);
-               let score = -self.minimax(self.depth - 1, -INF, -alpha);
+               let score = self.minimax(self.depth - 1, -INF, -max);
                self.game.unmake_move();
 
-               if score > alpha || best.is_none() {
-                    alpha = alpha.max(score);
+               if score > max {
+                    max = score;
                     best = Some(mv);
                }
           }
+
           best
      }
 
@@ -42,24 +40,19 @@ where
                return evaluation::Evaluator { board: &self.game.board }.eval(self.game.active);
           }
 
-          let moves = self.game.legal_moves();
-          if moves.is_empty() {
-               if self.game.in_check(self.game.active) {
-                    return -MATE - depth as i64;
-               } else {
-                    return 0;
-               }
-          }
-
           let mut best = -INF;
-          for mv in moves {
+          for mv in self.game.legal_moves() {
                self.game.make_move(mv, false);
-               let score = -self.minimax(depth - 1, -beta, -alpha);
+               let score = self.minimax(depth - 1, -alpha, -beta);
                self.game.unmake_move();
 
-               best = best.max(score);
-               alpha = alpha.max(score);
-               if alpha >= beta {
+               if score > best {
+                    best = score;
+                    if score > alpha {
+                         alpha = score;
+                    }
+               }
+               if score >= beta {
                     break;
                }
           }

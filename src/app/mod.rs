@@ -102,6 +102,7 @@ impl App {
                     let response = self.game.complete_player_action(action);
                     self.handle_player_response(response);
                }
+               self.update_status();
           }
 
           Ok(())
@@ -188,15 +189,17 @@ impl App {
                     self.play_audio("move").unwrap();
                     self.cursor.state = SelectionState::Active { holding }
                }
-               interface::ActionResponse::Check { .. } => {
-                    self.ui.hint_text = "Bot in check.".to_string();
-               }
-               interface::ActionResponse::CheckMate { .. } => {
-                    self.ui.hint_text = "GG you win".to_string();
-               }
-               interface::ActionResponse::Stallmate => {
-                    self.ui.hint_text = "Stallmate GG".to_string();
-               }
+               // interface::ActionResponse::Check { .. } => {
+               //      self.valid_action();
+               //      self.ui.hint_text = "Bot in check.".to_string();
+               // }
+               // interface::ActionResponse::CheckMate { .. } => {
+               //      self.valid_action();
+               //      self.ui.hint_text = "GG you win".to_string();
+               // }
+               // interface::ActionResponse::Stallmate => {
+               //      self.ui.hint_text = "Stallmate GG".to_string();
+               // }
                _ => {}
           }
      }
@@ -212,16 +215,25 @@ impl App {
                interface::ActionResponse::Rejected { message } => {
                     self.invalid_action(message);
                }
-               interface::ActionResponse::Check { .. } => {
-                    self.ui.hint_text = "You are in check.".to_string();
-               }
-               interface::ActionResponse::CheckMate { .. } => {
-                    self.ui.hint_text = "GG you lose".to_string();
-               }
-               interface::ActionResponse::Stallmate => {
-                    self.ui.hint_text = "Stallmate GG".to_string();
-               }
+               // interface::ActionResponse::Check { .. } => {
+               //      self.ui.hint_text = "You are in check.".to_string();
+               // }
+               // interface::ActionResponse::CheckMate { .. } => {
+               //      self.ui.hint_text = "GG you lose".to_string();
+               // }
+               // interface::ActionResponse::Stallmate => {
+               //      self.ui.hint_text = "Stallmate GG".to_string();
+               // }
                _ => {}
+          }
+     }
+
+     fn update_status(&mut self) {
+          match self.game.status {
+               interface::GameState::Active => {}
+               interface::GameState::Check { side } => self.ui.hint_text = format!("{} in check", side),
+               interface::GameState::CheckMate { side } => self.ui.hint_text = format!("{} checkmated", side),
+               interface::GameState::Stallmate => todo!(),
           }
      }
 

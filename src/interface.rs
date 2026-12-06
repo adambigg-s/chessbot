@@ -32,6 +32,12 @@ pub enum ActionResponse {
           mv: Move,
           capture: piece::Piece,
      },
+}
+
+#[derive(Debug, Default, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub enum GameState {
+     #[default]
+     Active,
      Check {
           side: piece::Side,
      },

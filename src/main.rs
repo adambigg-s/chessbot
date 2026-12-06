@@ -35,7 +35,7 @@ fn main() -> anyhow::Result<()> {
           .build("log/output.log")?;
      let config = log4rs::Config::builder()
           .appender(config::Appender::builder().build("logfile", Box::new(logfile)))
-          .build(config::Root::builder().appender("logfile").build(log::LevelFilter::Debug))?;
+          .build(config::Root::builder().appender("logfile").build(log::LevelFilter::Warn))?;
      log4rs::init_config(config)?;
 
      log::info!("Args: {:?}", &args[1..]);
