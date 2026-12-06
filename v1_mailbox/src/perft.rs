@@ -89,7 +89,7 @@ mod tests {
           assert2::assert!(perft_fen(PERFT_TEST_1, 1).unwrap() == 20);
           assert2::assert!(perft_fen(PERFT_TEST_1, 2).unwrap() == 400);
           assert2::assert!(perft_fen(PERFT_TEST_1, 3).unwrap() == 8902);
-          // assert2::assert!(perft_fen(PERFT_TEST_1, 4).unwrap() == 197_281);
+          assert2::assert!(perft_fen(PERFT_TEST_1, 4).unwrap() == 197_281);
      }
 
      #[test]
@@ -97,7 +97,7 @@ mod tests {
           assert2::assert!(perft_fen(PERFT_TEST_2, 1).unwrap() == 48);
           assert2::assert!(perft_fen(PERFT_TEST_2, 2).unwrap() == 2039);
           assert2::assert!(perft_fen(PERFT_TEST_2, 3).unwrap() == 97862);
-          // assert2::assert!(perft_fen(PERFT_TEST_2, 4).unwrap() == 4_086_503);
+          assert2::assert!(perft_fen(PERFT_TEST_2, 4).unwrap() == 4_085_603);
      }
 
      #[test]
@@ -105,7 +105,7 @@ mod tests {
           assert2::assert!(perft_fen(PERFT_TEST_3, 1).unwrap() == 14);
           assert2::assert!(perft_fen(PERFT_TEST_3, 2).unwrap() == 191);
           assert2::assert!(perft_fen(PERFT_TEST_3, 3).unwrap() == 2812);
-          // assert2::assert!(perft_fen(PERFT_TEST_3, 4).unwrap() == 43_238);
+          assert2::assert!(perft_fen(PERFT_TEST_3, 4).unwrap() == 43_238);
      }
 
      #[test]
@@ -113,7 +113,7 @@ mod tests {
           assert2::assert!(perft_fen(PERFT_TEST_4, 1).unwrap() == 6);
           assert2::assert!(perft_fen(PERFT_TEST_4, 2).unwrap() == 264);
           assert2::assert!(perft_fen(PERFT_TEST_4, 3).unwrap() == 9467);
-          // assert2::assert!(perft_fen(PERFT_TEST_4, 4).unwrap() == 422_333);
+          assert2::assert!(perft_fen(PERFT_TEST_4, 4).unwrap() == 422_333);
      }
 
      #[test]
@@ -121,6 +121,6 @@ mod tests {
           assert2::assert!(perft_fen(PERFT_TEST_5, 1).unwrap() == 44);
           assert2::assert!(perft_fen(PERFT_TEST_5, 2).unwrap() == 1486);
           assert2::assert!(perft_fen(PERFT_TEST_5, 3).unwrap() == 62379);
-          // assert2::assert!(perft_fen(PERFT_TEST_5, 4).unwrap() == 89_941_191);
+          assert2::assert!(perft_fen(PERFT_TEST_5, 4).unwrap() == 2_103_487);
      }
 }

@@ -42,6 +42,7 @@ pub struct UserInterface {
      pub hsplit_board_main: u16,
      pub hint_text: String,
      pub theme: Theme,
+     pub rev: bool,
 }
 
 impl Default for UserInterface {
@@ -51,6 +52,7 @@ impl Default for UserInterface {
                hsplit_board_main: 70,
                hint_text: Default::default(),
                theme: Default::default(),
+               rev: false,
           }
      }
 }
@@ -75,7 +77,10 @@ impl UserInterface {
           .areas(q11);
           let [q11, qhist] = Layout::vertical([Constraint::Ratio(1, 2); 2]).areas(q11);
 
-          frame.render_widget(&BoardView { game: &app.game, cursor: &app.cursor, theme: &self.theme }, q00);
+          frame.render_widget(
+               &BoardView { game: &app.game, cursor: &app.cursor, theme: &self.theme, rev: self.rev },
+               q00,
+          );
           frame.render_widget(&CapturedView { captures: &app.game.captures, theme: &self.theme }, q11);
           frame.render_widget(&HelpView { hint_text: &self.hint_text }, q12);
           frame.render_widget(&HistoryView { history: &app.game.history, len: app.game.history_ptr }, qhist);
@@ -86,6 +91,7 @@ pub struct BoardView<'r> {
      game: &'r chess::Chess,
      cursor: &'r app::Selection,
      theme: &'r Theme,
+     rev: bool,
 }
 
 impl<'r> Widget for &BoardView<'r> {
@@ -100,7 +106,7 @@ impl<'r> Widget for &BoardView<'r> {
           };
 
           let mut text = Text::default();
-          if self.game.player_side == piece::Side::White {
+          if !self.rev {
                for row in 0..self.game.board.rows() {
                     let mut line = Line::default();
                     #[allow(clippy::needless_late_init)]
@@ -291,7 +297,7 @@ impl<'r> Widget for &HistoryView<'r> {
      where
           Self: Sized,
      {
-          let max_rows = area.height as usize - 1;
+          let max_rows = area.height as usize - 3;
           let text: Text = self.history[(self.len.saturating_sub(max_rows))..self.len]
                .iter()
                .map(|hist| Line::from(format!("{}", hist)))

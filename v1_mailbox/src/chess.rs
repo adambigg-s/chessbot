@@ -121,7 +121,7 @@ impl Chess {
                return interface::ActionResponse::None;
           }
 
-          let Some(mv) = search::Search { game: self, depth: 4, rng }.search() else {
+          let Some(mv) = search::Search { game: self, depth: 5, rng }.search() else {
                return interface::ActionResponse::Rejected {
                     message: "There's no available moves".to_string(),
                };

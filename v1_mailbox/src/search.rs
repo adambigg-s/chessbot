@@ -17,17 +17,16 @@ where
 {
      pub fn search(&mut self) -> Option<interface::Move> {
           let mut best = None;
+          let mut alpha = -INF;
 
           let moves = self.game.legal_moves();
-
-          let mut max = -INF;
           for mv in moves {
                self.game.make_move(mv, false);
-               let score = self.minimax(self.depth - 1, -INF, -max);
+               let score = -self.negamax(self.depth - 1, -INF, -alpha);
                self.game.unmake_move();
 
-               if score > max {
-                    max = score;
+               if score > alpha {
+                    alpha = score;
                     best = Some(mv);
                }
           }
@@ -35,7 +34,7 @@ where
           best
      }
 
-     fn minimax(&mut self, depth: i32, mut alpha: i64, beta: i64) -> i64 {
+     fn negamax(&mut self, depth: i32, mut alpha: i64, beta: i64) -> i64 {
           if depth == 0 {
                return evaluation::Evaluator { board: &self.game.board }.eval(self.game.active);
           }
@@ -43,7 +42,7 @@ where
           let mut best = -INF;
           for mv in self.game.legal_moves() {
                self.game.make_move(mv, false);
-               let score = self.minimax(depth - 1, -alpha, -beta);
+               let score = -self.negamax(depth - 1, -beta, -alpha);
                self.game.unmake_move();
 
                if score > best {

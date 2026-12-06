@@ -31,7 +31,7 @@ fn main() -> anyhow::Result<()> {
      let logfile = file::FileAppender::builder()
           .encoder(Box::new(pattern::PatternEncoder::default()))
           .append(false)
-          .build("log/output.log")?;
+          .build("./../log/output.log")?;
      let config = log4rs::Config::builder()
           .appender(config::Appender::builder().build("logfile", Box::new(logfile)))
           .build(config::Root::builder().appender("logfile").build(log::LevelFilter::Info))?;
@@ -49,7 +49,7 @@ fn main() -> anyhow::Result<()> {
      ratatui::run(|terminal| app.run(terminal))?;
 
      dbg!(&app.game);
-     fs::write("./saves/game.fen", app.game.to_fen()?)?;
+     fs::write("./../saves/game.fen", app.game.to_fen()?)?;
      println!("{}", app.game);
      for row in 0..app.game.board.rows() {
           for col in 0..app.game.board.cols() {

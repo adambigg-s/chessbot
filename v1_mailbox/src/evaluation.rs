@@ -46,7 +46,7 @@ impl<'r> Evaluator<'r> {
                piece::Class::Bishop => 350,
                piece::Class::Knight => 330,
                piece::Class::Queen => 900,
-               piece::Class::King => 0,
+               piece::Class::King => 10000,
           }
      }
 

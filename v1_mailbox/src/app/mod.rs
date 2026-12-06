@@ -34,7 +34,7 @@ pub struct Selection {
 
 impl Selection {
      pub fn handle_events(&mut self, input: &input::Input, rows: usize, cols: usize, rev: bool) {
-          if rev {
+          if !rev {
                if input.get_char_pressed('h') {
                     self.position.col -= 1;
                }
@@ -110,7 +110,8 @@ impl App {
 
      fn init_audio(&mut self) -> anyhow::Result<()> {
           self.audio = Some(kira::AudioManager::new(kira::AudioManagerSettings::default())?);
-          self.sounds.insert("move", static_sound::StaticSoundData::from_file("./res/click.wav")?);
+          self.sounds
+               .insert("move", static_sound::StaticSoundData::from_file("./../res/click.wav")?);
           Ok(())
      }
 
@@ -129,12 +130,8 @@ impl App {
      }
 
      fn handle_events(&mut self) -> interface::ActionRequest {
-          self.cursor.handle_events(
-               &self.input,
-               self.game.board.rows(),
-               self.game.board.cols(),
-               self.game.player_side == piece::Side::White,
-          );
+          self.cursor
+               .handle_events(&self.input, self.game.board.rows(), self.game.board.cols(), self.ui.rev);
 
           if self.input.get_pressed(event::KeyCode::Esc).is_some() {
                self.cursor.state = SelectionState::Free;
@@ -162,7 +159,11 @@ impl App {
                     }
                     SelectionState::Active { holding } => {
                          return interface::ActionRequest::Drop {
-                              mv: interface::Move { start: holding, end: self.cursor.position, promotion: None },
+                              mv: interface::Move {
+                                   start: holding,
+                                   end: self.cursor.position,
+                                   promotion: None,
+                              },
                          };
                     }
                }
