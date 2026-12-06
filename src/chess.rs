@@ -188,6 +188,7 @@ impl Chess {
                     BoardAction::NonCaptureMove { mv } => {
                          self.swap_pieces(mv.start, mv.end);
                          self.unmake_turn();
+                         self.unpromote(mv);
                          return Some(interface::ActionResponse::NonCaptureMove { mv });
                     }
                     BoardAction::CaptureMove { mv, piece } => {
@@ -195,6 +196,7 @@ impl Chess {
                          self.board.set(mv.end.row as usize, mv.end.col as usize, Some(piece));
                          self.captures.pop();
                          self.unmake_turn();
+                         self.unpromote(mv);
                          return Some(interface::ActionResponse::CaptureMove { mv, capture: piece });
                     }
                     BoardAction::EnPassant { mv, piece } => {
@@ -257,8 +259,13 @@ impl Chess {
           let mut out = Vec::with_capacity(MAX_MOVES);
           for rowo in 0..self.board.rows() {
                for colo in 0..self.board.cols() {
-                    let piece = *self.board.get(rowo, colo);
-                    if !piece.is_some_and(|piece| piece.side == self.active) {
+                    // if !piece.is_some_and(|piece| piece.side == self.active) {
+                    //      continue;
+                    // }
+                    let Some(piece) = *self.board.get(rowo, colo) else {
+                         continue;
+                    };
+                    if piece.side != self.active {
                          continue;
                     }
 
@@ -266,10 +273,29 @@ impl Chess {
                     for rowi in 0..self.board.rows() {
                          for coli in 0..self.board.cols() {
                               let end = board::Position { row: rowi as isize, col: coli as isize };
-                              let mv = interface::Move { start, end };
-                              if self.check_move_legal(mv) {
-                                   out.push(mv);
+
+                              let mut mv = interface::Move { start, end, promotion: None };
+                              if self.is_promotion(piece, mv) {
+                                   for var in [
+                                        piece::Class::Rook,
+                                        piece::Class::Bishop,
+                                        piece::Class::Knight,
+                                        piece::Class::Queen,
+                                   ] {
+                                        mv.promotion = Some(var);
+                                        if self.check_move_legal(mv) {
+                                             out.push(mv);
+                                        }
+                                   }
+                              } else {
+                                   if self.check_move_legal(mv) {
+                                        out.push(mv);
+                                   }
                               }
+
+                              // if self.check_move_legal(mv) {
+                              //      out.push(mv);
+                              // }
                          }
                     }
                }
@@ -277,13 +303,21 @@ impl Chess {
           out
      }
 
+     // fn moves_from(
+     //      &self,
+     //      piece: piece::Piece,
+     //      start: board::Position,
+     //      end: board::Position,
+     // ) -> impl Iterator<Item = interface::Move> {
+     // }
+
      pub fn legal_moves_at(&mut self, start: board::Position) -> Vec<board::Position> {
           let mut out = Vec::with_capacity(MAX_MOVES);
 
           for row in 0..self.board.rows() {
                for col in 0..self.board.cols() {
                     let end = board::Position { row: row as isize, col: col as isize };
-                    if self.check_move_legal(interface::Move { start, end }) {
+                    if self.check_move_legal(interface::Move { start, end, promotion: None }) {
                          out.push(end);
                     }
                }
@@ -319,7 +353,23 @@ impl Chess {
           };
 
           let en_passant = self.is_en_passant(start, mv);
+          let promotion = self.is_promotion(start, mv);
           let castle = self.is_castle(start, mv);
+
+          if !promotion && mv.promotion.is_some() {
+               return false;
+          }
+
+          if promotion
+               && let Some(promotion) = mv.promotion
+               && !matches!(
+                    promotion,
+                    piece::Class::Rook | piece::Class::Bishop | piece::Class::Queen | piece::Class::Knight
+               )
+          {
+               return false;
+          }
+
           if castle && self.can_castle(start.side, mv) {
                return true;
           }
@@ -473,6 +523,15 @@ impl Chess {
           Some(board::Position { row: (mv.end.row + mv.start.row) / 2, col: mv.start.col })
      }
 
+     fn is_promotion(&self, piece: piece::Piece, mv: interface::Move) -> bool {
+          piece.class == piece::Class::Pawn
+               && match piece.side {
+                    piece::Side::Either => unreachable!(),
+                    piece::Side::White => mv.end.row == 0,
+                    piece::Side::Black => mv.end.row == 7,
+               }
+     }
+
      fn is_attacked(&self, position: board::Position, attacker: piece::Side) -> bool {
           for &class in piece::Class::iter() {
                let as_attacker = piece::Piece { class, side: attacker.opponent() }.moveset().capture;
@@ -550,12 +609,14 @@ impl Chess {
           self.captures.push(end);
           self.board.set(mv.end.row as usize, mv.end.col as usize, None);
           self.swap_pieces(mv.start, mv.end);
+          self.promote(mv);
           self.make_turn(BoardAction::CaptureMove { mv, piece: end });
           interface::ActionResponse::CaptureMove { mv, capture: end }
      }
 
      fn handle_non_capture(&mut self, mv: interface::Move) -> interface::ActionResponse {
           self.swap_pieces(mv.start, mv.end);
+          self.promote(mv);
           self.make_turn(BoardAction::NonCaptureMove { mv });
           interface::ActionResponse::NonCaptureMove { mv }
      }
@@ -578,6 +639,26 @@ impl Chess {
           self.swap_pieces(mv.end, rook);
           self.make_turn(BoardAction::Castle { mv });
           interface::ActionResponse::NonCaptureMove { mv }
+     }
+
+     fn promote(&mut self, mv: interface::Move) {
+          if let Some(class) = mv.promotion {
+               self.board.set(
+                    mv.end.row as usize,
+                    mv.end.col as usize,
+                    Some(piece::Piece { class, side: self.active }),
+               );
+          }
+     }
+
+     fn unpromote(&mut self, mv: interface::Move) {
+          if mv.promotion.is_some() {
+               self.board.set(
+                    mv.start.row as usize,
+                    mv.start.col as usize,
+                    Some(piece::Piece { class: piece::Class::Pawn, side: self.active }),
+               );
+          }
      }
 
      fn make_turn(&mut self, hist: BoardAction) {

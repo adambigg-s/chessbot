@@ -51,6 +51,7 @@ pub enum GameState {
 pub struct Move {
      pub start: board::Position,
      pub end: board::Position,
+     pub promotion: Option<piece::Class>,
 }
 
 impl fmt::Display for Move {

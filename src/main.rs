@@ -14,7 +14,6 @@ pub mod ui;
 
 use std::env;
 use std::fs;
-use std::time;
 
 use log4rs::append::file;
 use log4rs::config;
@@ -35,10 +34,10 @@ fn main() -> anyhow::Result<()> {
           .build("log/output.log")?;
      let config = log4rs::Config::builder()
           .appender(config::Appender::builder().build("logfile", Box::new(logfile)))
-          .build(config::Root::builder().appender("logfile").build(log::LevelFilter::Warn))?;
+          .build(config::Root::builder().appender("logfile").build(log::LevelFilter::Info))?;
      log4rs::init_config(config)?;
 
-     log::info!("Args: {:?}", &args[1..]);
+     log::info!("Args: {:?}", args);
 
      let mut game = match args.get(1) {
           Some(fen_string) => chess::Chess::from_fen(fen_string)?,
@@ -51,31 +50,7 @@ fn main() -> anyhow::Result<()> {
 
      dbg!(&app.game);
      fs::write("./saves/game.fen", app.game.to_fen()?)?;
-
-     let starting = time::Instant::now();
-     println!("Perftscore1: {}", perft::perft(&mut app.game, 1));
-     println!("elapsed: {}", starting.elapsed().as_secs_f64());
-
-     let starting = time::Instant::now();
-     println!("Perftscore2: {}", perft::perft(&mut app.game, 2));
-     println!("elapsed: {}", starting.elapsed().as_secs_f64());
-
-     // let starting = time::Instant::now();
-     // println!("Perftscore3: {}", perft::perft(&mut app.game, 3));
-     // println!("elapsed: {}", starting.elapsed().as_secs_f64());
-
-     // let starting = time::Instant::now();
-     // println!("Perftscore4: {}", perft::perft(&mut app.game, 4));
-     // println!("elapsed: {}", starting.elapsed().as_secs_f64());
-
-     // let starting = time::Instant::now();
-     // println!("Perftscore5: {}", perft::perft(&mut app.game, 5));
-     // println!("elapsed: {}", starting.elapsed().as_secs_f64());
-
-     // let starting = time::Instant::now();
-     // println!("Perftscore6: {}", perft::perft(&mut app.game, 6));
-     // println!("elapsed: {}", starting.elapsed().as_secs_f64());
-
+     println!("{}", app.game);
      for row in 0..app.game.board.rows() {
           for col in 0..app.game.board.cols() {
                print!(
@@ -85,7 +60,7 @@ fn main() -> anyhow::Result<()> {
           }
           println!();
      }
-     println!("{}", app.game);
+     println!("Total legal moves: {:?}", app.game.legal_moves());
 
      Ok(())
 }

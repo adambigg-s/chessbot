@@ -1,6 +1,5 @@
 use std::fmt;
 
-use crate::board;
 use crate::chess;
 use crate::fen::FenSerializable;
 use crate::interface;
@@ -31,21 +30,28 @@ pub fn perft(chess: &mut chess::Chess, depth: u64) -> PerftResults {
      }
 
      let mut res = PerftResults::default();
-     for row in 0..chess.board.rows() {
-          for col in 0..chess.board.cols() {
-               let start = board::Position { row: row as isize, col: col as isize };
-               let moves = chess.legal_moves_at(start);
-               for end in moves {
-                    if let interface::ActionResponse::CaptureMove { .. } =
-                         chess.make_move(interface::Move { start, end }, false)
-                    {
-                         res.captures += 1
-                    }
-                    res.merge(perft(chess, depth - 1));
-                    chess.unmake_move();
-               }
+     for mv in chess.legal_moves() {
+          if let interface::ActionResponse::CaptureMove { .. } = chess.make_move(mv, false) {
+               res.captures += 1
           }
+          res.merge(perft(chess, depth - 1));
+          chess.unmake_move();
      }
+     // for row in 0..chess.board.rows() {
+     //      for col in 0..chess.board.cols() {
+     //           let start = board::Position { row: row as isize, col: col as isize };
+     //           let moves = chess.legal_moves_at(start);
+     //           for end in moves {
+     //                if let interface::ActionResponse::CaptureMove { .. } =
+     //                     chess.make_move(interface::Move { start, end, promotion: None }, false)
+     //                {
+     //                     res.captures += 1
+     //                }
+     //                res.merge(perft(chess, depth - 1));
+     //                chess.unmake_move();
+     //           }
+     //      }
+     // }
 
      res
 }
@@ -83,6 +89,7 @@ mod tests {
           assert2::assert!(perft_fen(PERFT_TEST_1, 1).unwrap() == 20);
           assert2::assert!(perft_fen(PERFT_TEST_1, 2).unwrap() == 400);
           assert2::assert!(perft_fen(PERFT_TEST_1, 3).unwrap() == 8902);
+          // assert2::assert!(perft_fen(PERFT_TEST_1, 4).unwrap() == 197_281);
      }
 
      #[test]
@@ -90,6 +97,7 @@ mod tests {
           assert2::assert!(perft_fen(PERFT_TEST_2, 1).unwrap() == 48);
           assert2::assert!(perft_fen(PERFT_TEST_2, 2).unwrap() == 2039);
           assert2::assert!(perft_fen(PERFT_TEST_2, 3).unwrap() == 97862);
+          // assert2::assert!(perft_fen(PERFT_TEST_2, 4).unwrap() == 4_086_503);
      }
 
      #[test]
@@ -97,6 +105,7 @@ mod tests {
           assert2::assert!(perft_fen(PERFT_TEST_3, 1).unwrap() == 14);
           assert2::assert!(perft_fen(PERFT_TEST_3, 2).unwrap() == 191);
           assert2::assert!(perft_fen(PERFT_TEST_3, 3).unwrap() == 2812);
+          // assert2::assert!(perft_fen(PERFT_TEST_3, 4).unwrap() == 43_238);
      }
 
      #[test]
@@ -104,6 +113,7 @@ mod tests {
           assert2::assert!(perft_fen(PERFT_TEST_4, 1).unwrap() == 6);
           assert2::assert!(perft_fen(PERFT_TEST_4, 2).unwrap() == 264);
           assert2::assert!(perft_fen(PERFT_TEST_4, 3).unwrap() == 9467);
+          // assert2::assert!(perft_fen(PERFT_TEST_4, 4).unwrap() == 422_333);
      }
 
      #[test]
@@ -111,5 +121,6 @@ mod tests {
           assert2::assert!(perft_fen(PERFT_TEST_5, 1).unwrap() == 44);
           assert2::assert!(perft_fen(PERFT_TEST_5, 2).unwrap() == 1486);
           assert2::assert!(perft_fen(PERFT_TEST_5, 3).unwrap() == 62379);
+          // assert2::assert!(perft_fen(PERFT_TEST_5, 4).unwrap() == 89_941_191);
      }
 }

@@ -6,6 +6,6 @@
     "\\src\\app",
     "\\src\\ui"
   ],
-  "SelectedNode": "\\rustfmt.toml",
+  "SelectedNode": "\\Cargo.toml",
   "PreviewInSolutionExplorer": false
 }

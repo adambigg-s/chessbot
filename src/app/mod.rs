@@ -162,7 +162,7 @@ impl App {
                     }
                     SelectionState::Active { holding } => {
                          return interface::ActionRequest::Drop {
-                              mv: interface::Move { start: holding, end: self.cursor.position },
+                              mv: interface::Move { start: holding, end: self.cursor.position, promotion: None },
                          };
                     }
                }

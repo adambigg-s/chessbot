@@ -10,6 +10,7 @@ pub struct Move {
      pub dcol: i8,
      pub limit: u8,
 }
+
 impl Move {
      fn fills_delta(&self, delta: Move) -> bool {
           for del in 0..=self.limit.min(8) {
@@ -25,8 +26,8 @@ impl Move {
 
 #[derive(Debug, Clone, Copy)]
 pub struct MoveSet {
-     pub normal: stack::Stack<10, Move>,
-     pub capture: stack::Stack<10, Move>,
+     pub normal: stack::Stack<8, Move>,
+     pub capture: stack::Stack<8, Move>,
 }
 
 impl MoveSet {
