@@ -1,0 +1,764 @@
+use std::fmt;
+use std::ops;
+
+#[rustfmt::skip]
+const _: () = {
+     assert!([
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+     ].len() == 64);
+     assert!("[
+8. . . . . . . .
+7. . . . . . . .
+6. . . . . . . .
+5. . . . . . . .
+4. . . . . . . .
+3. . . . . . . .
+2. . . . . . . .
+1. . . . . . . .
+.a b c d e f g h
+     ]".len() != 64);
+};
+
+const _: () = {
+     assert!(Bitboard::NONE.0 == 0);
+     assert!(Bitboard::FULL.0 == 0xffffffffffffffff);
+};
+
+type Index = u8;
+type Board = u64;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Side {
+     Black,
+     White,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Class {
+     Pawn,
+     Knight,
+     Bishop,
+     Rook,
+     Queen,
+     King,
+}
+
+#[rustfmt::skip]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Dir { N, S, E, W, NW, NE, SE, SW, }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Bit(Board);
+
+impl Bit {
+     pub const BIT: Bit = Bit(1_u64);
+}
+
+impl Bit {
+     pub fn from_tile(tile: Tile) -> Self {
+          Self::BIT << tile
+     }
+}
+
+impl ops::Not for Bit {
+     type Output = Self;
+
+     fn not(self) -> Self::Output {
+          Self(!self.0)
+     }
+}
+
+impl ops::Shl<Tile> for Bit {
+     type Output = Self;
+
+     fn shl(self, rhs: Tile) -> Self::Output {
+          Self(self.0 << rhs.0)
+     }
+}
+
+impl ops::Shr<Tile> for Bit {
+     type Output = Self;
+
+     fn shr(self, rhs: Tile) -> Self::Output {
+          Self(self.0 >> rhs.0)
+     }
+}
+
+impl From<Tile> for Bit {
+     fn from(value: Tile) -> Self {
+          Self::from_tile(value)
+     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Tile(Index);
+
+impl Tile {
+     pub const A1: Tile = rf('a', 1);
+     pub const A2: Tile = rf('a', 2);
+     pub const A3: Tile = rf('a', 3);
+     pub const A4: Tile = rf('a', 4);
+     pub const A5: Tile = rf('a', 5);
+     pub const A6: Tile = rf('a', 6);
+     pub const A7: Tile = rf('a', 7);
+     pub const A8: Tile = rf('a', 8);
+
+     pub const B1: Tile = rf('b', 1);
+     pub const B2: Tile = rf('b', 2);
+     pub const B3: Tile = rf('b', 3);
+     pub const B4: Tile = rf('b', 4);
+     pub const B5: Tile = rf('b', 5);
+     pub const B6: Tile = rf('b', 6);
+     pub const B7: Tile = rf('b', 7);
+     pub const B8: Tile = rf('b', 8);
+
+     pub const C1: Tile = rf('c', 1);
+     pub const C2: Tile = rf('c', 2);
+     pub const C3: Tile = rf('c', 3);
+     pub const C4: Tile = rf('c', 4);
+     pub const C5: Tile = rf('c', 5);
+     pub const C6: Tile = rf('c', 6);
+     pub const C7: Tile = rf('c', 7);
+     pub const C8: Tile = rf('c', 8);
+
+     pub const D1: Tile = rf('d', 1);
+     pub const D2: Tile = rf('d', 2);
+     pub const D3: Tile = rf('d', 3);
+     pub const D4: Tile = rf('d', 4);
+     pub const D5: Tile = rf('d', 5);
+     pub const D6: Tile = rf('d', 6);
+     pub const D7: Tile = rf('d', 7);
+     pub const D8: Tile = rf('d', 8);
+
+     pub const E1: Tile = rf('e', 1);
+     pub const E2: Tile = rf('e', 2);
+     pub const E3: Tile = rf('e', 3);
+     pub const E4: Tile = rf('e', 4);
+     pub const E5: Tile = rf('e', 5);
+     pub const E6: Tile = rf('e', 6);
+     pub const E7: Tile = rf('e', 7);
+     pub const E8: Tile = rf('e', 8);
+
+     pub const F1: Tile = rf('f', 1);
+     pub const F2: Tile = rf('f', 2);
+     pub const F3: Tile = rf('f', 3);
+     pub const F4: Tile = rf('f', 4);
+     pub const F5: Tile = rf('f', 5);
+     pub const F6: Tile = rf('f', 6);
+     pub const F7: Tile = rf('f', 7);
+     pub const F8: Tile = rf('f', 8);
+
+     pub const G1: Tile = rf('g', 1);
+     pub const G2: Tile = rf('g', 2);
+     pub const G3: Tile = rf('g', 3);
+     pub const G4: Tile = rf('g', 4);
+     pub const G5: Tile = rf('g', 5);
+     pub const G6: Tile = rf('g', 6);
+     pub const G7: Tile = rf('g', 7);
+     pub const G8: Tile = rf('g', 8);
+
+     pub const H1: Tile = rf('h', 1);
+     pub const H2: Tile = rf('h', 2);
+     pub const H3: Tile = rf('h', 3);
+     pub const H4: Tile = rf('h', 4);
+     pub const H5: Tile = rf('h', 5);
+     pub const H6: Tile = rf('h', 6);
+     pub const H7: Tile = rf('h', 7);
+     pub const H8: Tile = rf('h', 8);
+}
+
+pub const fn rf(file: char, rank: u8) -> Tile {
+     let f = file as u8 - b'a';
+     let r = 8 - rank;
+     Tile(8 * r + f)
+}
+
+pub const fn rc(row: u8, col: u8) -> Tile {
+     let f = col;
+     let r = row;
+     Tile(8 * r + f)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct Bitboard(Board);
+
+pub const fn bb(bits: [u8; 64]) -> Bitboard {
+     let mut board = 0_u64;
+     let mut i = 64;
+     while i > 0 {
+          i -= 1;
+          board |= (bits[i] as u64) << i;
+     }
+     Bitboard(board)
+}
+
+#[rustfmt::skip]
+#[allow(clippy::identity_op)]
+impl Bitboard {
+     pub const NONE: Self = bb([
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+     ]);
+     pub const FULL: Self = bb([
+1, 1, 1, 1, 1, 1, 1, 1,
+1, 1, 1, 1, 1, 1, 1, 1,
+1, 1, 1, 1, 1, 1, 1, 1,
+1, 1, 1, 1, 1, 1, 1, 1,
+1, 1, 1, 1, 1, 1, 1, 1,
+1, 1, 1, 1, 1, 1, 1, 1,
+1, 1, 1, 1, 1, 1, 1, 1,
+1, 1, 1, 1, 1, 1, 1, 1,
+     ]);
+
+     pub const FILEA: Self = bb([
+1, 0, 0, 0, 0, 0, 0, 0,
+1, 0, 0, 0, 0, 0, 0, 0,
+1, 0, 0, 0, 0, 0, 0, 0,
+1, 0, 0, 0, 0, 0, 0, 0,
+1, 0, 0, 0, 0, 0, 0, 0,
+1, 0, 0, 0, 0, 0, 0, 0,
+1, 0, 0, 0, 0, 0, 0, 0,
+1, 0, 0, 0, 0, 0, 0, 0,
+     ]);
+     pub const FILEB: Self = Self(Self::FILEA.0 << 1);
+     pub const FILEC: Self = Self(Self::FILEA.0 << 2);
+     pub const FILED: Self = Self(Self::FILEA.0 << 3);
+     pub const FILEE: Self = Self(Self::FILEA.0 << 4);
+     pub const FILEF: Self = Self(Self::FILEA.0 << 5);
+     pub const FILEG: Self = Self(Self::FILEA.0 << 6);
+     pub const FILEH: Self = Self(Self::FILEA.0 << 7);
+
+     pub const RANK1: Self = bb([
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+1, 1, 1, 1, 1, 1, 1, 1,
+     ]);
+     pub const RANK2: Self = Self(Self::RANK1.0 >> (8 * 1));
+     pub const RANK3: Self = Self(Self::RANK1.0 >> (8 * 2));
+     pub const RANK4: Self = Self(Self::RANK1.0 >> (8 * 3));
+     pub const RANK5: Self = Self(Self::RANK1.0 >> (8 * 4));
+     pub const RANK6: Self = Self(Self::RANK1.0 >> (8 * 5));
+     pub const RANK7: Self = Self(Self::RANK1.0 >> (8 * 6));
+     pub const RANK8: Self = Self(Self::RANK1.0 >> (8 * 7));
+}
+
+impl Bitboard {
+     pub fn shift(self, dir: Dir) -> Self {
+          match dir {
+               Dir::N => self >> 8_u64,
+               Dir::S => self << 8_u64,
+               Dir::E => (self & !Self::FILEH) << 1_u64,
+               Dir::W => (self & !Self::FILEA) >> 1_u64,
+               Dir::NW => (self & !Self::FILEA) >> (9_u64),
+               Dir::NE => (self & !Self::FILEH) >> (7_u64),
+               Dir::SE => (self & !Self::FILEH) << (9_u64),
+               Dir::SW => (self & !Self::FILEA) << (7_u64),
+          }
+     }
+
+     pub fn empty(self) -> bool {
+          self == Self::NONE
+     }
+
+     pub fn present(self) -> bool {
+          !self.empty()
+     }
+}
+
+impl ops::Not for Bitboard {
+     type Output = Self;
+
+     fn not(self) -> Self::Output {
+          Self(!self.0)
+     }
+}
+
+impl ops::BitAnd<Tile> for Bitboard {
+     type Output = Self;
+
+     fn bitand(self, rhs: Tile) -> Self::Output {
+          Self(self.0 & Bit::from_tile(rhs).0)
+     }
+}
+
+impl ops::BitAndAssign<Tile> for Bitboard {
+     fn bitand_assign(&mut self, rhs: Tile) {
+          self.0 &= Bit::from_tile(rhs).0
+     }
+}
+
+impl ops::BitOr<Tile> for Bitboard {
+     type Output = Self;
+
+     fn bitor(self, rhs: Tile) -> Self::Output {
+          Self(self.0 | Bit::from_tile(rhs).0)
+     }
+}
+
+impl ops::BitOrAssign<Tile> for Bitboard {
+     fn bitor_assign(&mut self, rhs: Tile) {
+          self.0 |= Bit::from_tile(rhs).0
+     }
+}
+
+impl ops::BitXor<Tile> for Bitboard {
+     type Output = Self;
+
+     fn bitxor(self, rhs: Tile) -> Self::Output {
+          Self(self.0 ^ Bit::from_tile(rhs).0)
+     }
+}
+
+impl ops::BitXorAssign<Tile> for Bitboard {
+     fn bitxor_assign(&mut self, rhs: Tile) {
+          self.0 ^= Bit::from_tile(rhs).0
+     }
+}
+
+impl ops::BitAnd<Self> for Bitboard {
+     type Output = Self;
+
+     fn bitand(self, rhs: Self) -> Self::Output {
+          Self(self.0 & rhs.0)
+     }
+}
+
+impl ops::BitAndAssign<Self> for Bitboard {
+     fn bitand_assign(&mut self, rhs: Self) {
+          self.0 &= rhs.0
+     }
+}
+
+impl ops::BitOr<Self> for Bitboard {
+     type Output = Self;
+
+     fn bitor(self, rhs: Self) -> Self::Output {
+          Self(self.0 | rhs.0)
+     }
+}
+
+impl ops::BitOrAssign<Self> for Bitboard {
+     fn bitor_assign(&mut self, rhs: Self) {
+          self.0 |= rhs.0
+     }
+}
+
+impl ops::BitXor<Self> for Bitboard {
+     type Output = Self;
+
+     fn bitxor(self, rhs: Self) -> Self::Output {
+          Self(self.0 ^ rhs.0)
+     }
+}
+
+impl ops::BitXorAssign<Self> for Bitboard {
+     fn bitxor_assign(&mut self, rhs: Self) {
+          self.0 ^= rhs.0
+     }
+}
+
+impl ops::Shl<u64> for Bitboard {
+     type Output = Self;
+
+     fn shl(self, rhs: u64) -> Self::Output {
+          Self(self.0 << rhs)
+     }
+}
+
+impl ops::Shr<u64> for Bitboard {
+     type Output = Self;
+
+     fn shr(self, rhs: u64) -> Self::Output {
+          Self(self.0 >> rhs)
+     }
+}
+
+impl ops::BitAnd<u64> for Bitboard {
+     type Output = Self;
+
+     fn bitand(self, rhs: u64) -> Self::Output {
+          Self(self.0 & rhs)
+     }
+}
+
+impl ops::BitAndAssign<u64> for Bitboard {
+     fn bitand_assign(&mut self, rhs: u64) {
+          self.0 &= rhs
+     }
+}
+
+impl ops::BitOr<u64> for Bitboard {
+     type Output = Self;
+
+     fn bitor(self, rhs: u64) -> Self::Output {
+          Self(self.0 | rhs)
+     }
+}
+
+impl ops::BitOrAssign<u64> for Bitboard {
+     fn bitor_assign(&mut self, rhs: u64) {
+          self.0 |= rhs
+     }
+}
+
+impl ops::BitXor<u64> for Bitboard {
+     type Output = Self;
+
+     fn bitxor(self, rhs: u64) -> Self::Output {
+          Self(self.0 ^ rhs)
+     }
+}
+
+impl ops::BitXorAssign<u64> for Bitboard {
+     fn bitxor_assign(&mut self, rhs: u64) {
+          self.0 ^= rhs
+     }
+}
+
+impl From<Bit> for Bitboard {
+     fn from(value: Bit) -> Self {
+          Self(value.0)
+     }
+}
+
+impl From<Tile> for Bitboard {
+     fn from(value: Tile) -> Self {
+          Self::from(Bit::from_tile(value))
+     }
+}
+
+impl fmt::Display for Bitboard {
+     fn fmt(&self, fmt: &mut fmt::Formatter) -> fmt::Result {
+          for row in 0..8 {
+               for col in 0..8 {
+                    if col > 0 {
+                         write!(fmt, " ")?;
+                    }
+                    write!(
+                         fmt,
+                         "{}",
+                         match (*self & rc(row, col)).present() {
+                              true => '1',
+                              false => '0',
+                         }
+                    )?;
+               }
+               writeln!(fmt)?;
+          }
+          Ok(())
+     }
+}
+
+impl fmt::Debug for Bitboard {
+     fn fmt(&self, fmt: &mut fmt::Formatter) -> fmt::Result {
+          writeln!(fmt, "{}", self)
+     }
+}
+
+#[cfg(test)]
+mod tests {
+     use super::*;
+
+     #[test]
+     #[rustfmt::skip]
+     fn tile_rf() {
+          assert2::assert!(
+               bb([
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+1, 0, 0, 0, 0, 0, 0, 0,
+               ]) == Tile::A1.into()
+          );
+          assert2::assert!(
+               bb([
+1, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+               ]) == Tile::A8.into()
+          );
+          assert2::assert!(
+               bb([
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 1,
+               ]) == Tile::H1.into()
+          );
+          assert2::assert!(
+               bb([
+0, 0, 0, 0, 0, 0, 0, 1,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+               ]) == Tile::H8.into()
+          );
+     }
+
+     #[test]
+     fn tile_index() {
+          assert2::assert!(rf('a', 1) == rc(7, 0));
+          assert2::assert!(rf('a', 8) == rc(0, 0));
+          assert2::assert!(rf('h', 1) == rc(7, 7));
+          assert2::assert!(rf('h', 8) == rc(0, 7));
+     }
+
+     #[test]
+     #[rustfmt::skip]
+     fn bb_shift_north() {
+          assert2::assert!(
+               bb([
+1, 0, 0, 0, 0, 0, 0, 1,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 1, 0, 0, 0,
+0, 0, 1, 1, 1, 0, 0, 0,
+0, 0, 0, 1, 1, 1, 0, 0,
+0, 0, 0, 1, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+1, 0, 0, 0, 0, 0, 0, 1,
+               ])
+               .shift(Dir::N)
+                    == bb([
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 1, 0, 0, 0,
+0, 0, 1, 1, 1, 0, 0, 0,
+0, 0, 0, 1, 1, 1, 0, 0,
+0, 0, 0, 1, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+1, 0, 0, 0, 0, 0, 0, 1,
+0, 0, 0, 0, 0, 0, 0, 0,
+                    ])
+          );
+     }
+
+     #[test]
+     #[rustfmt::skip]
+     fn bb_shift_south() {
+          assert2::assert!(
+               bb([
+1, 0, 0, 0, 0, 0, 0, 1,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 1, 0, 0, 0,
+0, 0, 1, 1, 1, 0, 0, 0,
+0, 0, 0, 1, 1, 1, 0, 0,
+0, 0, 0, 1, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+1, 0, 0, 0, 0, 0, 0, 1,
+               ])
+               .shift(Dir::S)
+                    == bb([
+0, 0, 0, 0, 0, 0, 0, 0,
+1, 0, 0, 0, 0, 0, 0, 1,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 1, 0, 0, 0,
+0, 0, 1, 1, 1, 0, 0, 0,
+0, 0, 0, 1, 1, 1, 0, 0,
+0, 0, 0, 1, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+                    ])
+          );
+     }
+
+     #[test]
+     #[rustfmt::skip]
+     fn bb_shift_east() {
+          assert2::assert!(
+               bb([
+1, 0, 0, 0, 0, 0, 0, 1,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 1, 0, 0, 0,
+0, 0, 1, 1, 1, 0, 0, 0,
+0, 0, 0, 1, 1, 1, 0, 0,
+0, 0, 0, 1, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+1, 0, 0, 0, 0, 0, 0, 1,
+               ])
+               .shift(Dir::E)
+                    == bb([
+0, 1, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 1, 0, 0,
+0, 0, 0, 1, 1, 1, 0, 0,
+0, 0, 0, 0, 1, 1, 1, 0,
+0, 0, 0, 0, 1, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 1, 0, 0, 0, 0, 0, 0,
+                    ])
+          );
+     }
+
+     #[test]
+     #[rustfmt::skip]
+     fn bb_shift_west() {
+          assert2::assert!(
+               bb([
+1, 0, 0, 0, 0, 0, 0, 1,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 1, 0, 0, 0,
+0, 0, 1, 1, 1, 0, 0, 0,
+0, 0, 0, 1, 1, 1, 0, 0,
+0, 0, 0, 1, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+1, 0, 0, 0, 0, 0, 0, 1,
+               ])
+               .shift(Dir::W)
+                    == bb([
+0, 0, 0, 0, 0, 0, 1, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 1, 0, 0, 0, 0,
+0, 1, 1, 1, 0, 0, 0, 0,
+0, 0, 1, 1, 1, 0, 0, 0,
+0, 0, 1, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 1, 0,
+                    ])
+          );
+     }
+
+     #[test]
+     #[rustfmt::skip]
+     fn bb_shift_nw() {
+          assert2::assert!(
+               bb([
+1, 0, 0, 0, 0, 0, 0, 1,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 1, 0, 0, 0,
+0, 0, 1, 1, 1, 0, 0, 0,
+0, 0, 0, 1, 1, 1, 0, 0,
+0, 0, 0, 1, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+1, 0, 0, 0, 0, 0, 0, 1,
+               ])
+               .shift(Dir::N).shift(Dir::W)
+                    == bb([
+1, 0, 0, 0, 0, 0, 0, 1,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 1, 0, 0, 0,
+0, 0, 1, 1, 1, 0, 0, 0,
+0, 0, 0, 1, 1, 1, 0, 0,
+0, 0, 0, 1, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+1, 0, 0, 0, 0, 0, 0, 1,
+                    ]).shift(Dir::NW)
+          );
+     }
+
+     #[test]
+     #[rustfmt::skip]
+     fn bb_shift_ne() {
+          assert2::assert!(
+               bb([
+1, 0, 0, 0, 0, 0, 0, 1,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 1, 0, 0, 0,
+0, 0, 1, 1, 1, 0, 0, 0,
+0, 0, 0, 1, 1, 1, 0, 0,
+0, 0, 0, 1, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+1, 0, 0, 0, 0, 0, 0, 1,
+               ])
+               .shift(Dir::N).shift(Dir::E)
+                    == bb([
+1, 0, 0, 0, 0, 0, 0, 1,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 1, 0, 0, 0,
+0, 0, 1, 1, 1, 0, 0, 0,
+0, 0, 0, 1, 1, 1, 0, 0,
+0, 0, 0, 1, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+1, 0, 0, 0, 0, 0, 0, 1,
+                    ]).shift(Dir::NE)
+          );
+     }
+
+     #[test]
+     #[rustfmt::skip]
+     fn bb_shift_se() {
+          assert2::assert!(
+               bb([
+1, 0, 0, 0, 0, 0, 0, 1,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 1, 0, 0, 0,
+0, 0, 1, 1, 1, 0, 0, 0,
+0, 0, 0, 1, 1, 1, 0, 0,
+0, 0, 0, 1, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+1, 0, 0, 0, 0, 0, 0, 1,
+               ])
+               .shift(Dir::S).shift(Dir::E)
+                    == bb([
+1, 0, 0, 0, 0, 0, 0, 1,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 1, 0, 0, 0,
+0, 0, 1, 1, 1, 0, 0, 0,
+0, 0, 0, 1, 1, 1, 0, 0,
+0, 0, 0, 1, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+1, 0, 0, 0, 0, 0, 0, 1,
+                    ]).shift(Dir::SE)
+          );
+     }
+
+     #[test]
+     #[rustfmt::skip]
+     fn bb_shift_sw() {
+          assert2::assert!(
+               bb([
+1, 0, 0, 0, 0, 0, 0, 1,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 1, 0, 0, 0,
+0, 0, 1, 1, 1, 0, 0, 0,
+0, 0, 0, 1, 1, 1, 0, 0,
+0, 0, 0, 1, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+1, 0, 0, 0, 0, 0, 0, 1,
+               ])
+               .shift(Dir::S).shift(Dir::W)
+                    == bb([
+1, 0, 0, 0, 0, 0, 0, 1,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 1, 0, 0, 0,
+0, 0, 1, 1, 1, 0, 0, 0,
+0, 0, 0, 1, 1, 1, 0, 0,
+0, 0, 0, 1, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+1, 0, 0, 0, 0, 0, 0, 1,
+                    ]).shift(Dir::SW)
+          );
+     }
+}
