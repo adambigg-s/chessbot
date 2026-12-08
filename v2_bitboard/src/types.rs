@@ -1,8 +1,12 @@
 use std::fmt;
+use std::marker;
 use std::ops;
 
 #[rustfmt::skip]
 const _: () = {
+     /*
+    blank bitboard pattern
+    */
      assert!([
 0, 0, 0, 0, 0, 0, 0, 0,
 0, 0, 0, 0, 0, 0, 0, 0,
@@ -13,22 +17,42 @@ const _: () = {
 0, 0, 0, 0, 0, 0, 0, 0,
 0, 0, 0, 0, 0, 0, 0, 0,
      ].len() == 64);
+
+     /*
+    bit indexing order
+    */
+     assert!([
+0 , 1 , 2 , 3 , 4 , 5 , 6 , 7 ,
+8 , 9 , 10, 11, 12, 13, 14, 15,
+16, 17, 18, 19, 20, 21, 22, 23,
+24, 25, 26, 27, 28, 29, 30, 31,
+32, 33, 34, 35, 36, 37, 38, 39,
+40, 41, 42, 43, 44, 45, 46, 47,
+48, 49, 50, 51, 52, 53, 54, 55,
+56, 57, 58, 59, 60, 61, 62, 63,
+     ].len() == 64);
+
+     /*
+    rank-file ordering
+    */
      assert!("[
-8. . . . . . . .
-7. . . . . . . .
-6. . . . . . . .
-5. . . . . . . .
-4. . . . . . . .
-3. . . . . . . .
-2. . . . . . . .
-1. . . . . . . .
-.a b c d e f g h
-     ]".len() != 64);
+8.  .  .  .  .  .  .  .
+7.  .  .  .  .  .  .  .
+6.  .  .  .  .  .  .  .
+5.  .  .  .  .  .  .  .
+4.  .  .  .  .  .  .  .
+3.  .  .  .  .  .  .  .
+2.  .  .  .  .  .  .  .
+1.  .  .  .  .  .  .  .
+.a  b  c  d  e  f  g  h
+     ]".is_ascii());
 };
 
 const _: () = {
-     assert!(Bitboard::NONE.0 == 0);
-     assert!(Bitboard::FULL.0 == 0xffffffffffffffff);
+     assert!(Bitboard::NULL.zero());
+     assert!(Bitboard::NULL.0 == 0);
+     assert!(Bitboard::ALL.nonzero());
+     assert!(Bitboard::ALL.0 == 0xffffffffffffffff);
 };
 
 type Index = u8;
@@ -40,6 +64,7 @@ pub enum Side {
      White,
 }
 
+#[rustfmt::skip]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Class {
      Pawn,
@@ -48,6 +73,12 @@ pub enum Class {
      Rook,
      Queen,
      King,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Piece {
+     pub side: Side,
+     pub class: Class,
 }
 
 #[rustfmt::skip]
@@ -62,8 +93,8 @@ impl Bit {
 }
 
 impl Bit {
-     pub fn from_tile(tile: Tile) -> Self {
-          Self::BIT << tile
+     pub const fn as_bitboard(self) -> Bitboard {
+          Bitboard(self.0)
      }
 }
 
@@ -91,88 +122,22 @@ impl ops::Shr<Tile> for Bit {
      }
 }
 
-impl From<Tile> for Bit {
-     fn from(value: Tile) -> Self {
-          Self::from_tile(value)
+impl ops::Deref for Bit {
+     type Target = Board;
+
+     fn deref(&self) -> &Self::Target {
+          &self.0
+     }
+}
+
+impl ops::DerefMut for Bit {
+     fn deref_mut(&mut self) -> &mut Self::Target {
+          &mut self.0
      }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Tile(Index);
-
-impl Tile {
-     pub const A1: Tile = rf('a', 1);
-     pub const A2: Tile = rf('a', 2);
-     pub const A3: Tile = rf('a', 3);
-     pub const A4: Tile = rf('a', 4);
-     pub const A5: Tile = rf('a', 5);
-     pub const A6: Tile = rf('a', 6);
-     pub const A7: Tile = rf('a', 7);
-     pub const A8: Tile = rf('a', 8);
-
-     pub const B1: Tile = rf('b', 1);
-     pub const B2: Tile = rf('b', 2);
-     pub const B3: Tile = rf('b', 3);
-     pub const B4: Tile = rf('b', 4);
-     pub const B5: Tile = rf('b', 5);
-     pub const B6: Tile = rf('b', 6);
-     pub const B7: Tile = rf('b', 7);
-     pub const B8: Tile = rf('b', 8);
-
-     pub const C1: Tile = rf('c', 1);
-     pub const C2: Tile = rf('c', 2);
-     pub const C3: Tile = rf('c', 3);
-     pub const C4: Tile = rf('c', 4);
-     pub const C5: Tile = rf('c', 5);
-     pub const C6: Tile = rf('c', 6);
-     pub const C7: Tile = rf('c', 7);
-     pub const C8: Tile = rf('c', 8);
-
-     pub const D1: Tile = rf('d', 1);
-     pub const D2: Tile = rf('d', 2);
-     pub const D3: Tile = rf('d', 3);
-     pub const D4: Tile = rf('d', 4);
-     pub const D5: Tile = rf('d', 5);
-     pub const D6: Tile = rf('d', 6);
-     pub const D7: Tile = rf('d', 7);
-     pub const D8: Tile = rf('d', 8);
-
-     pub const E1: Tile = rf('e', 1);
-     pub const E2: Tile = rf('e', 2);
-     pub const E3: Tile = rf('e', 3);
-     pub const E4: Tile = rf('e', 4);
-     pub const E5: Tile = rf('e', 5);
-     pub const E6: Tile = rf('e', 6);
-     pub const E7: Tile = rf('e', 7);
-     pub const E8: Tile = rf('e', 8);
-
-     pub const F1: Tile = rf('f', 1);
-     pub const F2: Tile = rf('f', 2);
-     pub const F3: Tile = rf('f', 3);
-     pub const F4: Tile = rf('f', 4);
-     pub const F5: Tile = rf('f', 5);
-     pub const F6: Tile = rf('f', 6);
-     pub const F7: Tile = rf('f', 7);
-     pub const F8: Tile = rf('f', 8);
-
-     pub const G1: Tile = rf('g', 1);
-     pub const G2: Tile = rf('g', 2);
-     pub const G3: Tile = rf('g', 3);
-     pub const G4: Tile = rf('g', 4);
-     pub const G5: Tile = rf('g', 5);
-     pub const G6: Tile = rf('g', 6);
-     pub const G7: Tile = rf('g', 7);
-     pub const G8: Tile = rf('g', 8);
-
-     pub const H1: Tile = rf('h', 1);
-     pub const H2: Tile = rf('h', 2);
-     pub const H3: Tile = rf('h', 3);
-     pub const H4: Tile = rf('h', 4);
-     pub const H5: Tile = rf('h', 5);
-     pub const H6: Tile = rf('h', 6);
-     pub const H7: Tile = rf('h', 7);
-     pub const H8: Tile = rf('h', 8);
-}
 
 pub const fn rf(file: char, rank: u8) -> Tile {
      let f = file as u8 - b'a';
@@ -186,7 +151,74 @@ pub const fn rc(row: u8, col: u8) -> Tile {
      Tile(8 * r + f)
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+impl Tile {
+     pub const fn idx(idx: u8) -> Self {
+          Self(idx)
+     }
+
+     pub const fn as_bit(self) -> Bit {
+          Bit(1_u64 << self.0)
+     }
+}
+
+#[rustfmt::skip]
+impl Tile {
+     pub const A1: Tile = rf('a', 1); pub const A2: Tile = rf('a', 2);
+     pub const A3: Tile = rf('a', 3); pub const A4: Tile = rf('a', 4);
+     pub const A5: Tile = rf('a', 5); pub const A6: Tile = rf('a', 6);
+     pub const A7: Tile = rf('a', 7); pub const A8: Tile = rf('a', 8);
+
+     pub const B1: Tile = rf('b', 1); pub const B2: Tile = rf('b', 2);
+     pub const B3: Tile = rf('b', 3); pub const B4: Tile = rf('b', 4);
+     pub const B5: Tile = rf('b', 5); pub const B6: Tile = rf('b', 6);
+     pub const B7: Tile = rf('b', 7); pub const B8: Tile = rf('b', 8);
+
+     pub const C1: Tile = rf('c', 1); pub const C2: Tile = rf('c', 2);
+     pub const C3: Tile = rf('c', 3); pub const C4: Tile = rf('c', 4);
+     pub const C5: Tile = rf('c', 5); pub const C6: Tile = rf('c', 6);
+     pub const C7: Tile = rf('c', 7); pub const C8: Tile = rf('c', 8);
+
+     pub const D1: Tile = rf('d', 1); pub const D2: Tile = rf('d', 2);
+     pub const D3: Tile = rf('d', 3); pub const D4: Tile = rf('d', 4);
+     pub const D5: Tile = rf('d', 5); pub const D6: Tile = rf('d', 6);
+     pub const D7: Tile = rf('d', 7); pub const D8: Tile = rf('d', 8);
+
+     pub const E1: Tile = rf('e', 1); pub const E2: Tile = rf('e', 2);
+     pub const E3: Tile = rf('e', 3); pub const E4: Tile = rf('e', 4);
+     pub const E5: Tile = rf('e', 5); pub const E6: Tile = rf('e', 6);
+     pub const E7: Tile = rf('e', 7); pub const E8: Tile = rf('e', 8);
+
+     pub const F1: Tile = rf('f', 1); pub const F2: Tile = rf('f', 2);
+     pub const F3: Tile = rf('f', 3); pub const F4: Tile = rf('f', 4);
+     pub const F5: Tile = rf('f', 5); pub const F6: Tile = rf('f', 6);
+     pub const F7: Tile = rf('f', 7); pub const F8: Tile = rf('f', 8);
+
+     pub const G1: Tile = rf('g', 1); pub const G2: Tile = rf('g', 2);
+     pub const G3: Tile = rf('g', 3); pub const G4: Tile = rf('g', 4);
+     pub const G5: Tile = rf('g', 5); pub const G6: Tile = rf('g', 6);
+     pub const G7: Tile = rf('g', 7); pub const G8: Tile = rf('g', 8);
+
+     pub const H1: Tile = rf('h', 1); pub const H2: Tile = rf('h', 2);
+     pub const H3: Tile = rf('h', 3); pub const H4: Tile = rf('h', 4);
+     pub const H5: Tile = rf('h', 5); pub const H6: Tile = rf('h', 6);
+     pub const H7: Tile = rf('h', 7); pub const H8: Tile = rf('h', 8);
+}
+
+impl ops::Deref for Tile {
+     type Target = u8;
+
+     fn deref(&self) -> &Self::Target {
+          &self.0
+     }
+}
+
+impl ops::DerefMut for Tile {
+     fn deref_mut(&mut self) -> &mut Self::Target {
+          &mut self.0
+     }
+}
+
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
 pub struct Bitboard(Board);
 
 pub const fn bb(bits: [u8; 64]) -> Bitboard {
@@ -202,7 +234,7 @@ pub const fn bb(bits: [u8; 64]) -> Bitboard {
 #[rustfmt::skip]
 #[allow(clippy::identity_op)]
 impl Bitboard {
-     pub const NONE: Self = bb([
+     pub const NULL: Self = bb([
 0, 0, 0, 0, 0, 0, 0, 0,
 0, 0, 0, 0, 0, 0, 0, 0,
 0, 0, 0, 0, 0, 0, 0, 0,
@@ -212,7 +244,7 @@ impl Bitboard {
 0, 0, 0, 0, 0, 0, 0, 0,
 0, 0, 0, 0, 0, 0, 0, 0,
      ]);
-     pub const FULL: Self = bb([
+     pub const ALL: Self = bb([
 1, 1, 1, 1, 1, 1, 1, 1,
 1, 1, 1, 1, 1, 1, 1, 1,
 1, 1, 1, 1, 1, 1, 1, 1,
@@ -261,6 +293,30 @@ impl Bitboard {
 }
 
 impl Bitboard {
+     pub const fn idx(idx: u8) -> Self {
+          Self(1_u64 << idx)
+     }
+
+     pub const fn from_tile(tile: Tile) -> Self {
+          Self(1_u64 << tile.0)
+     }
+
+     pub const fn rf(file: char, rank: u8) -> Self {
+          Self(1_u64 << rf(file, rank).0)
+     }
+
+     pub const fn rc(row: u8, col: u8) -> Self {
+          Self(1_u64 << rc(row, col).0)
+     }
+
+     pub const fn zero(self) -> bool {
+          self.0 == 0
+     }
+
+     pub const fn nonzero(self) -> bool {
+          !self.zero()
+     }
+
      pub fn shift(self, dir: Dir) -> Self {
           match dir {
                Dir::N => self >> 8_u64,
@@ -274,12 +330,16 @@ impl Bitboard {
           }
      }
 
-     pub fn empty(self) -> bool {
-          self == Self::NONE
+     pub fn count(self) -> u8 {
+          self.0.count_ones() as u8
      }
 
-     pub fn present(self) -> bool {
-          !self.empty()
+     pub fn msb(self) -> u8 {
+          63 - self.0.leading_zeros() as u8
+     }
+
+     pub fn lsb(self) -> u8 {
+          self.0.trailing_zeros() as u8
      }
 }
 
@@ -288,48 +348,6 @@ impl ops::Not for Bitboard {
 
      fn not(self) -> Self::Output {
           Self(!self.0)
-     }
-}
-
-impl ops::BitAnd<Tile> for Bitboard {
-     type Output = Self;
-
-     fn bitand(self, rhs: Tile) -> Self::Output {
-          Self(self.0 & Bit::from_tile(rhs).0)
-     }
-}
-
-impl ops::BitAndAssign<Tile> for Bitboard {
-     fn bitand_assign(&mut self, rhs: Tile) {
-          self.0 &= Bit::from_tile(rhs).0
-     }
-}
-
-impl ops::BitOr<Tile> for Bitboard {
-     type Output = Self;
-
-     fn bitor(self, rhs: Tile) -> Self::Output {
-          Self(self.0 | Bit::from_tile(rhs).0)
-     }
-}
-
-impl ops::BitOrAssign<Tile> for Bitboard {
-     fn bitor_assign(&mut self, rhs: Tile) {
-          self.0 |= Bit::from_tile(rhs).0
-     }
-}
-
-impl ops::BitXor<Tile> for Bitboard {
-     type Output = Self;
-
-     fn bitxor(self, rhs: Tile) -> Self::Output {
-          Self(self.0 ^ Bit::from_tile(rhs).0)
-     }
-}
-
-impl ops::BitXorAssign<Tile> for Bitboard {
-     fn bitxor_assign(&mut self, rhs: Tile) {
-          self.0 ^= Bit::from_tile(rhs).0
      }
 }
 
@@ -372,6 +390,48 @@ impl ops::BitXor<Self> for Bitboard {
 impl ops::BitXorAssign<Self> for Bitboard {
      fn bitxor_assign(&mut self, rhs: Self) {
           self.0 ^= rhs.0
+     }
+}
+
+impl ops::BitAnd<Tile> for Bitboard {
+     type Output = Self;
+
+     fn bitand(self, rhs: Tile) -> Self::Output {
+          Self(self.0 & *rhs.as_bit())
+     }
+}
+
+impl ops::BitAndAssign<Tile> for Bitboard {
+     fn bitand_assign(&mut self, rhs: Tile) {
+          self.0 &= *rhs.as_bit()
+     }
+}
+
+impl ops::BitOr<Tile> for Bitboard {
+     type Output = Self;
+
+     fn bitor(self, rhs: Tile) -> Self::Output {
+          Self(self.0 | *rhs.as_bit())
+     }
+}
+
+impl ops::BitOrAssign<Tile> for Bitboard {
+     fn bitor_assign(&mut self, rhs: Tile) {
+          self.0 |= *rhs.as_bit()
+     }
+}
+
+impl ops::BitXor<Tile> for Bitboard {
+     type Output = Self;
+
+     fn bitxor(self, rhs: Tile) -> Self::Output {
+          Self(self.0 ^ *rhs.as_bit())
+     }
+}
+
+impl ops::BitXorAssign<Tile> for Bitboard {
+     fn bitxor_assign(&mut self, rhs: Tile) {
+          self.0 ^= *rhs.as_bit()
      }
 }
 
@@ -433,15 +493,35 @@ impl ops::BitXorAssign<u64> for Bitboard {
      }
 }
 
+impl ops::Deref for Bitboard {
+     type Target = Board;
+
+     fn deref(&self) -> &Self::Target {
+          &self.0
+     }
+}
+
+impl ops::DerefMut for Bitboard {
+     fn deref_mut(&mut self) -> &mut Self::Target {
+          &mut self.0
+     }
+}
+
+impl fmt::Debug for Bitboard {
+     fn fmt(&self, fmt: &mut fmt::Formatter) -> fmt::Result {
+          writeln!(fmt, "{}", self)
+     }
+}
+
 impl From<Bit> for Bitboard {
      fn from(value: Bit) -> Self {
-          Self(value.0)
+          Self(*value)
      }
 }
 
 impl From<Tile> for Bitboard {
      fn from(value: Tile) -> Self {
-          Self::from(Bit::from_tile(value))
+          Self(*value.as_bit())
      }
 }
 
@@ -455,7 +535,7 @@ impl fmt::Display for Bitboard {
                     write!(
                          fmt,
                          "{}",
-                         match (*self & rc(row, col)).present() {
+                         match (*self & rc(row, col)).nonzero() {
                               true => '1',
                               false => '0',
                          }
@@ -467,15 +547,81 @@ impl fmt::Display for Bitboard {
      }
 }
 
-impl fmt::Debug for Bitboard {
-     fn fmt(&self, fmt: &mut fmt::Formatter) -> fmt::Result {
-          writeln!(fmt, "{}", self)
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EnumMap<const N: usize, T, I>(([T; N], marker::PhantomData<I>));
+
+impl<const N: usize, T, I> ops::Index<I> for EnumMap<N, T, I>
+where
+     I: Into<usize>,
+{
+     type Output = T;
+
+     fn index(&self, index: I) -> &Self::Output {
+          &self.0.0[index.into()]
+     }
+}
+
+impl<const N: usize, T, I> ops::IndexMut<I> for EnumMap<N, T, I>
+where
+     I: Into<usize>,
+{
+     fn index_mut(&mut self, index: I) -> &mut Self::Output {
+          &mut self.0.0[index.into()]
+     }
+}
+
+impl<const N: usize, T, I> Default for EnumMap<N, T, I>
+where
+     T: Default + Copy,
+{
+     fn default() -> Self {
+          Self(([T::default(); N], marker::PhantomData))
      }
 }
 
 #[cfg(test)]
 mod tests {
      use super::*;
+
+     #[test]
+     fn tile_index() {
+          assert2::assert!(rf('a', 1) == rc(7, 0));
+          assert2::assert!(rf('a', 8) == rc(0, 0));
+          assert2::assert!(rf('h', 1) == rc(7, 7));
+          assert2::assert!(rf('h', 8) == rc(0, 7));
+     }
+
+     #[test]
+     fn bb_pretty_printing() {
+          assert2::assert!(format!("{}", Bitboard::rf('a', 8)).trim().starts_with('1'));
+          assert2::assert!(format!("{}", Bitboard::rf('h', 1)).trim().ends_with('1'));
+     }
+
+     #[test]
+     fn bb_bit_count() {
+          assert2::assert!(Bitboard::NULL.count() == 0);
+          assert2::assert!(Bitboard::ALL.count() == 64);
+     }
+
+     #[test]
+     fn bb_msb() {
+          assert2::assert!(Bitboard::from_tile(Tile::A8).msb() == 0);
+          assert2::assert!(Bitboard::from_tile(Tile::H1).msb() == 63);
+     }
+
+     #[test]
+     fn bb_lsb() {
+          assert2::assert!(Bitboard::from_tile(Tile::A8).lsb() == 0);
+          assert2::assert!(Bitboard::from_tile(Tile::H1).lsb() == 63);
+     }
+
+     #[test]
+     fn count_ones() {
+          assert2::assert!(Bitboard::from_tile(Tile::A8).count_ones() == 1);
+          assert2::assert!(Bitboard::from_tile(Tile::H1).count_ones() == 1);
+          assert2::assert!(Bitboard::from_tile(Tile::A1).count_ones() == 1);
+          assert2::assert!(Bitboard::from_tile(Tile::H8).count_ones() == 1);
+     }
 
      #[test]
      #[rustfmt::skip]
@@ -528,14 +674,6 @@ mod tests {
 0, 0, 0, 0, 0, 0, 0, 0,
                ]) == Tile::H8.into()
           );
-     }
-
-     #[test]
-     fn tile_index() {
-          assert2::assert!(rf('a', 1) == rc(7, 0));
-          assert2::assert!(rf('a', 8) == rc(0, 0));
-          assert2::assert!(rf('h', 1) == rc(7, 7));
-          assert2::assert!(rf('h', 8) == rc(0, 7));
      }
 
      #[test]
