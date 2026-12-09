@@ -4,8 +4,8 @@ use crate::types::*;
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct Board {
-      pub pieces: EnumMap<UNIQUE_CLASSES, Bitboard, Class>,
-      pub occupied: EnumMap<UNIQUE_SIDES, Bitboard, Side>,
+      pieces: EnumMap<UNIQUE_CLASSES, Bitboard, Class>,
+      occupied: EnumMap<UNIQUE_SIDES, Bitboard, Side>,
       // pub undo: UndoSomething
 }
 
@@ -16,7 +16,7 @@ impl Board {
       }
 
       pub fn get(&self, tile: Tile) -> Option<Piece> {
-            // let mut out = Piece::new(Side::Undef, Class::Undef);
+            // let mut out = Piece::new(Undef, Undef);
             // let mut out = None;
             // for class in CLASSES {
             //      if self.pieces[class] & tile > 0 {
@@ -28,7 +28,7 @@ impl Board {
             //           out.side = side;
             //      }
             // }
-            let fulloc = self.occupied[Side::White] | self.occupied[Side::Black];
+            let fulloc = self.occupied[White] | self.occupied[Black];
             if fulloc & tile == 0 {
                   return None;
             }
@@ -41,17 +41,18 @@ impl Board {
                   }
             }
 
-            assert!(false, "This *should* be unreachable");
+            panic!("This *should* be unreachable");
 
+            #[allow(unused)]
             None
       }
 
       pub fn occupancy(&self) -> Bitboard {
-            let mut out = Bitboard::NULL;
-            for &piece in self.pieces.inner() {
-                  out |= piece;
-            }
-            out
+            self.occupied[Black] | self.occupied[White]
+      }
+
+      pub fn board(&self, side: Side, class: Class) -> Bitboard {
+            self.occupied[side] & self.pieces[class]
       }
 }
 
@@ -62,7 +63,7 @@ mod tests {
       #[test]
       fn panic() {
             let mut board = Board::default();
-            board.set(Piece::new(Side::Black, Class::Queen), Tile::A1);
+            board.set(Piece::new(Black, Queen), Tile::A1);
             dbg!(board);
             panic!();
       }

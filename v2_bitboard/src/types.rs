@@ -49,24 +49,31 @@ const _: () = {
 type Index = u8;
 type Board = u64;
 
+pub use CanCastle::*;
+
 #[repr(u8)]
 #[enumflags2::bitflags]
+#[allow(unused_qualifications)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum CanCastle {
-     BlackQueen,
-     BlackKing,
-     WhiteQueen,
-     WhiteKing,
+      BlackQueen,
+      BlackKing,
+      WhiteQueen,
+      WhiteKing,
 }
+
+pub use Side::*;
 
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Side {
-     #[default]
-     Black,
-     White,
+      #[default]
+      Black,
+      White,
 }
 
-pub const SIDES: [Side; 2] = [Side::Black, Side::White];
+pub const SIDES: [Side; 2] = [Black, White];
+
+pub use Class::*;
 
 #[rustfmt::skip]
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -80,25 +87,18 @@ pub enum Class {
      King,
 }
 
-pub const CLASSES: [Class; 6] = [
-     Class::Pawn,
-     Class::Knight,
-     Class::Bishop,
-     Class::Rook,
-     Class::Queen,
-     Class::King,
-];
+pub const CLASSES: [Class; 6] = [Pawn, Knight, Bishop, Rook, Queen, King];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Piece {
-     pub side: Side,
-     pub class: Class,
+      pub side: Side,
+      pub class: Class,
 }
 
 impl Piece {
-     pub fn new(side: Side, class: Class) -> Self {
-          Self { side, class }
-     }
+      pub fn new(side: Side, class: Class) -> Self {
+            Self { side, class }
+      }
 }
 
 #[rustfmt::skip]
@@ -109,80 +109,80 @@ pub enum Dir { N, S, E, W, NW, NE, SE, SW, }
 pub struct Bit(Board);
 
 impl Bit {
-     pub const BIT: Bit = Bit(1_u64);
+      pub const BIT: Bit = Bit(1_u64);
 }
 
 impl Bit {
-     pub const fn as_bitboard(self) -> Bitboard {
-          Bitboard(self.0)
-     }
+      pub const fn as_bitboard(self) -> Bitboard {
+            Bitboard(self.0)
+      }
 }
 
 impl ops::Not for Bit {
-     type Output = Self;
+      type Output = Self;
 
-     fn not(self) -> Self::Output {
-          Self(!self.0)
-     }
+      fn not(self) -> Self::Output {
+            Self(!self.0)
+      }
 }
 
 impl ops::Shl<Tile> for Bit {
-     type Output = Self;
+      type Output = Self;
 
-     fn shl(self, rhs: Tile) -> Self::Output {
-          Self(self.0 << rhs.0)
-     }
+      fn shl(self, rhs: Tile) -> Self::Output {
+            Self(self.0 << rhs.0)
+      }
 }
 
 impl ops::Shr<Tile> for Bit {
-     type Output = Self;
+      type Output = Self;
 
-     fn shr(self, rhs: Tile) -> Self::Output {
-          Self(self.0 >> rhs.0)
-     }
+      fn shr(self, rhs: Tile) -> Self::Output {
+            Self(self.0 >> rhs.0)
+      }
 }
 
 impl ops::Deref for Bit {
-     type Target = Board;
+      type Target = Board;
 
-     fn deref(&self) -> &Self::Target {
-          &self.0
-     }
+      fn deref(&self) -> &Self::Target {
+            &self.0
+      }
 }
 
 impl ops::DerefMut for Bit {
-     fn deref_mut(&mut self) -> &mut Self::Target {
-          &mut self.0
-     }
+      fn deref_mut(&mut self) -> &mut Self::Target {
+            &mut self.0
+      }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Tile(Index);
 
 pub const fn rf(file: char, rank: u8) -> Tile {
-     let f = file as u8 - b'a';
-     let r = 8 - rank;
-     Tile(8 * r + f)
+      let f = file as u8 - b'a';
+      let r = 8 - rank;
+      Tile(8 * r + f)
 }
 
 pub const fn rc(row: u8, col: u8) -> Tile {
-     let f = col;
-     let r = row;
-     Tile(8 * r + f)
+      let f = col;
+      let r = row;
+      Tile(8 * r + f)
 }
 
 impl Tile {
-     pub const fn idx(idx: u8) -> Self {
-          Self(idx)
-     }
+      pub const fn idx(idx: u8) -> Self {
+            Self(idx)
+      }
 
-     pub const fn as_bit(self) -> Bit {
-          Bit(1_u64 << self.0)
-     }
+      pub const fn as_bit(self) -> Bit {
+            Bit(1_u64 << self.0)
+      }
 
-     pub const fn as_offset(self) -> usize {
-          self.0 as usize
-     }
+      pub const fn as_offset(self) -> usize {
+            self.0 as usize
+      }
 }
 
 #[rustfmt::skip]
@@ -229,30 +229,30 @@ impl Tile {
 }
 
 impl ops::Deref for Tile {
-     type Target = u8;
+      type Target = u8;
 
-     fn deref(&self) -> &Self::Target {
-          &self.0
-     }
+      fn deref(&self) -> &Self::Target {
+            &self.0
+      }
 }
 
 impl ops::DerefMut for Tile {
-     fn deref_mut(&mut self) -> &mut Self::Target {
-          &mut self.0
-     }
+      fn deref_mut(&mut self) -> &mut Self::Target {
+            &mut self.0
+      }
 }
 
 #[derive(Default, Clone, Copy, PartialEq, Eq)]
 pub struct Bitboard(Board);
 
 pub const fn bb(bits: [u8; 64]) -> Bitboard {
-     let mut board = 0_u64;
-     let mut i = 64;
-     while i > 0 {
-          i -= 1;
-          board |= (bits[i] as u64) << i;
-     }
-     Bitboard(board)
+      let mut board = 0_u64;
+      let mut i = 64;
+      while i > 0 {
+            i -= 1;
+            board |= (bits[i] as u64) << i;
+      }
+      Bitboard(board)
 }
 
 #[rustfmt::skip]
@@ -317,321 +317,343 @@ impl Bitboard {
 }
 
 impl Bitboard {
-     pub const fn idx(idx: u8) -> Self {
-          Self(1_u64 << idx)
-     }
+      pub const fn idx(idx: u8) -> Self {
+            Self(1_u64 << idx)
+      }
 
-     pub const fn from_tile(tile: Tile) -> Self {
-          Self(1_u64 << tile.0)
-     }
+      pub const fn from_tile(tile: Tile) -> Self {
+            Self(1_u64 << tile.0)
+      }
 
-     pub const fn rf(file: char, rank: u8) -> Self {
-          Self(1_u64 << rf(file, rank).0)
-     }
+      pub const fn rf(file: char, rank: u8) -> Self {
+            Self(1_u64 << rf(file, rank).0)
+      }
 
-     pub const fn rc(row: u8, col: u8) -> Self {
-          Self(1_u64 << rc(row, col).0)
-     }
+      pub const fn rc(row: u8, col: u8) -> Self {
+            Self(1_u64 << rc(row, col).0)
+      }
 
-     pub const fn zero(self) -> bool {
-          self.0 == 0
-     }
+      pub const fn zero(self) -> bool {
+            self.0 == 0
+      }
 
-     pub const fn nonzero(self) -> bool {
-          !self.zero()
-     }
+      pub const fn nonzero(self) -> bool {
+            !self.zero()
+      }
 
-     pub fn shift(self, dir: Dir) -> Self {
-          match dir {
-               Dir::N => self >> 8_u64,
-               Dir::S => self << 8_u64,
-               Dir::E => (self & !Self::FILEH) << 1_u64,
-               Dir::W => (self & !Self::FILEA) >> 1_u64,
-               Dir::NW => (self & !Self::FILEA) >> (9_u64),
-               Dir::NE => (self & !Self::FILEH) >> (7_u64),
-               Dir::SE => (self & !Self::FILEH) << (9_u64),
-               Dir::SW => (self & !Self::FILEA) << (7_u64),
-          }
-     }
+      pub fn shift(self, dir: Dir) -> Self {
+            match dir {
+                  Dir::N => self >> 8_u64,
+                  Dir::S => self << 8_u64,
+                  Dir::E => (self & !Self::FILEH) << 1_u64,
+                  Dir::W => (self & !Self::FILEA) >> 1_u64,
+                  Dir::NW => (self & !Self::FILEA) >> (9_u64),
+                  Dir::NE => (self & !Self::FILEH) >> (7_u64),
+                  Dir::SE => (self & !Self::FILEH) << (9_u64),
+                  Dir::SW => (self & !Self::FILEA) << (7_u64),
+            }
+      }
 
-     pub fn count(self) -> u8 {
-          self.0.count_ones() as u8
-     }
+      pub const fn count(self) -> u8 {
+            self.0.count_ones() as u8
+      }
 
-     pub fn msb(self) -> u8 {
-          63 - self.0.leading_zeros() as u8
-     }
+      pub const fn msb(self) -> u8 {
+            self.0.leading_zeros() as u8
+      }
 
-     pub fn lsb(self) -> u8 {
-          self.0.trailing_zeros() as u8
-     }
+      pub const fn lsb(self) -> u8 {
+            self.0.trailing_zeros() as u8
+      }
 }
 
-impl ops::Not for Bitboard {
-     type Output = Self;
+pub const RANKS: [Bitboard; 8] = [
+      Bitboard::RANK1,
+      Bitboard::RANK2,
+      Bitboard::RANK3,
+      Bitboard::RANK4,
+      Bitboard::RANK5,
+      Bitboard::RANK6,
+      Bitboard::RANK7,
+      Bitboard::RANK8,
+];
 
-     fn not(self) -> Self::Output {
-          Self(!self.0)
-     }
+pub const FILES: [Bitboard; 8] = [
+      Bitboard::FILEA,
+      Bitboard::FILEB,
+      Bitboard::FILEC,
+      Bitboard::FILED,
+      Bitboard::FILEE,
+      Bitboard::FILEF,
+      Bitboard::FILEG,
+      Bitboard::FILEH,
+];
+
+impl ops::Not for Bitboard {
+      type Output = Self;
+
+      fn not(self) -> Self::Output {
+            Self(!self.0)
+      }
 }
 
 impl ops::BitAnd<Self> for Bitboard {
-     type Output = Self;
+      type Output = Self;
 
-     fn bitand(self, rhs: Self) -> Self::Output {
-          Self(self.0 & rhs.0)
-     }
+      fn bitand(self, rhs: Self) -> Self::Output {
+            Self(self.0 & rhs.0)
+      }
 }
 
 impl ops::BitAndAssign<Self> for Bitboard {
-     fn bitand_assign(&mut self, rhs: Self) {
-          self.0 &= rhs.0
-     }
+      fn bitand_assign(&mut self, rhs: Self) {
+            self.0 &= rhs.0
+      }
 }
 
 impl ops::BitOr<Self> for Bitboard {
-     type Output = Self;
+      type Output = Self;
 
-     fn bitor(self, rhs: Self) -> Self::Output {
-          Self(self.0 | rhs.0)
-     }
+      fn bitor(self, rhs: Self) -> Self::Output {
+            Self(self.0 | rhs.0)
+      }
 }
 
 impl ops::BitOrAssign<Self> for Bitboard {
-     fn bitor_assign(&mut self, rhs: Self) {
-          self.0 |= rhs.0
-     }
+      fn bitor_assign(&mut self, rhs: Self) {
+            self.0 |= rhs.0
+      }
 }
 
 impl ops::BitXor<Self> for Bitboard {
-     type Output = Self;
+      type Output = Self;
 
-     fn bitxor(self, rhs: Self) -> Self::Output {
-          Self(self.0 ^ rhs.0)
-     }
+      fn bitxor(self, rhs: Self) -> Self::Output {
+            Self(self.0 ^ rhs.0)
+      }
 }
 
 impl ops::BitXorAssign<Self> for Bitboard {
-     fn bitxor_assign(&mut self, rhs: Self) {
-          self.0 ^= rhs.0
-     }
+      fn bitxor_assign(&mut self, rhs: Self) {
+            self.0 ^= rhs.0
+      }
 }
 
 impl ops::BitAnd<Tile> for Bitboard {
-     type Output = Self;
+      type Output = Self;
 
-     fn bitand(self, rhs: Tile) -> Self::Output {
-          Self(self.0 & *rhs.as_bit())
-     }
+      fn bitand(self, rhs: Tile) -> Self::Output {
+            Self(self.0 & *rhs.as_bit())
+      }
 }
 
 impl ops::BitAndAssign<Tile> for Bitboard {
-     fn bitand_assign(&mut self, rhs: Tile) {
-          self.0 &= *rhs.as_bit()
-     }
+      fn bitand_assign(&mut self, rhs: Tile) {
+            self.0 &= *rhs.as_bit()
+      }
 }
 
 impl ops::BitOr<Tile> for Bitboard {
-     type Output = Self;
+      type Output = Self;
 
-     fn bitor(self, rhs: Tile) -> Self::Output {
-          Self(self.0 | *rhs.as_bit())
-     }
+      fn bitor(self, rhs: Tile) -> Self::Output {
+            Self(self.0 | *rhs.as_bit())
+      }
 }
 
 impl ops::BitOrAssign<Tile> for Bitboard {
-     fn bitor_assign(&mut self, rhs: Tile) {
-          self.0 |= *rhs.as_bit()
-     }
+      fn bitor_assign(&mut self, rhs: Tile) {
+            self.0 |= *rhs.as_bit()
+      }
 }
 
 impl ops::BitXor<Tile> for Bitboard {
-     type Output = Self;
+      type Output = Self;
 
-     fn bitxor(self, rhs: Tile) -> Self::Output {
-          Self(self.0 ^ *rhs.as_bit())
-     }
+      fn bitxor(self, rhs: Tile) -> Self::Output {
+            Self(self.0 ^ *rhs.as_bit())
+      }
 }
 
 impl ops::BitXorAssign<Tile> for Bitboard {
-     fn bitxor_assign(&mut self, rhs: Tile) {
-          self.0 ^= *rhs.as_bit()
-     }
+      fn bitxor_assign(&mut self, rhs: Tile) {
+            self.0 ^= *rhs.as_bit()
+      }
 }
 
 impl ops::Shl<u64> for Bitboard {
-     type Output = Self;
+      type Output = Self;
 
-     fn shl(self, rhs: u64) -> Self::Output {
-          Self(self.0 << rhs)
-     }
+      fn shl(self, rhs: u64) -> Self::Output {
+            Self(self.0 << rhs)
+      }
 }
 
 impl ops::Shr<u64> for Bitboard {
-     type Output = Self;
+      type Output = Self;
 
-     fn shr(self, rhs: u64) -> Self::Output {
-          Self(self.0 >> rhs)
-     }
+      fn shr(self, rhs: u64) -> Self::Output {
+            Self(self.0 >> rhs)
+      }
 }
 
 impl ops::BitAnd<u64> for Bitboard {
-     type Output = Self;
+      type Output = Self;
 
-     fn bitand(self, rhs: u64) -> Self::Output {
-          Self(self.0 & rhs)
-     }
+      fn bitand(self, rhs: u64) -> Self::Output {
+            Self(self.0 & rhs)
+      }
 }
 
 impl ops::BitAndAssign<u64> for Bitboard {
-     fn bitand_assign(&mut self, rhs: u64) {
-          self.0 &= rhs
-     }
+      fn bitand_assign(&mut self, rhs: u64) {
+            self.0 &= rhs
+      }
 }
 
 impl ops::BitOr<u64> for Bitboard {
-     type Output = Self;
+      type Output = Self;
 
-     fn bitor(self, rhs: u64) -> Self::Output {
-          Self(self.0 | rhs)
-     }
+      fn bitor(self, rhs: u64) -> Self::Output {
+            Self(self.0 | rhs)
+      }
 }
 
 impl ops::BitOrAssign<u64> for Bitboard {
-     fn bitor_assign(&mut self, rhs: u64) {
-          self.0 |= rhs
-     }
+      fn bitor_assign(&mut self, rhs: u64) {
+            self.0 |= rhs
+      }
 }
 
 impl ops::BitXor<u64> for Bitboard {
-     type Output = Self;
+      type Output = Self;
 
-     fn bitxor(self, rhs: u64) -> Self::Output {
-          Self(self.0 ^ rhs)
-     }
+      fn bitxor(self, rhs: u64) -> Self::Output {
+            Self(self.0 ^ rhs)
+      }
 }
 
 impl ops::BitXorAssign<u64> for Bitboard {
-     fn bitxor_assign(&mut self, rhs: u64) {
-          self.0 ^= rhs
-     }
+      fn bitxor_assign(&mut self, rhs: u64) {
+            self.0 ^= rhs
+      }
 }
 
 impl ops::Deref for Bitboard {
-     type Target = Board;
+      type Target = Board;
 
-     fn deref(&self) -> &Self::Target {
-          &self.0
-     }
+      fn deref(&self) -> &Self::Target {
+            &self.0
+      }
 }
 
 impl ops::DerefMut for Bitboard {
-     fn deref_mut(&mut self) -> &mut Self::Target {
-          &mut self.0
-     }
+      fn deref_mut(&mut self) -> &mut Self::Target {
+            &mut self.0
+      }
 }
 
 impl PartialEq<Board> for Bitboard {
-     fn eq(&self, other: &Board) -> bool {
-          &self.0 == other
-     }
+      fn eq(&self, other: &Board) -> bool {
+            &self.0 == other
+      }
 }
 
 impl PartialOrd<Board> for Bitboard {
-     fn partial_cmp(&self, other: &Board) -> Option<std::cmp::Ordering> {
-          self.0.partial_cmp(other)
-     }
+      fn partial_cmp(&self, other: &Board) -> Option<std::cmp::Ordering> {
+            self.0.partial_cmp(other)
+      }
 }
 
 impl PartialEq<Bit> for Bitboard {
-     fn eq(&self, other: &Bit) -> bool {
-          self.0 == other.0
-     }
+      fn eq(&self, other: &Bit) -> bool {
+            self.0 == other.0
+      }
 }
 
 impl PartialOrd<Bit> for Bitboard {
-     fn partial_cmp(&self, other: &Bit) -> Option<std::cmp::Ordering> {
-          self.0.partial_cmp(&other.0)
-     }
+      fn partial_cmp(&self, other: &Bit) -> Option<std::cmp::Ordering> {
+            self.0.partial_cmp(&other.0)
+      }
 }
 
 impl PartialEq<Tile> for Bitboard {
-     fn eq(&self, other: &Tile) -> bool {
-          self.0 == *other.as_bit()
-     }
+      fn eq(&self, other: &Tile) -> bool {
+            self.0 == *other.as_bit()
+      }
 }
 
 impl PartialOrd<Tile> for Bitboard {
-     fn partial_cmp(&self, other: &Tile) -> Option<std::cmp::Ordering> {
-          self.0.partial_cmp(&other.as_bit())
-     }
+      fn partial_cmp(&self, other: &Tile) -> Option<std::cmp::Ordering> {
+            self.0.partial_cmp(&other.as_bit())
+      }
 }
 
 impl From<Bit> for Bitboard {
-     fn from(value: Bit) -> Self {
-          Self(*value)
-     }
+      fn from(value: Bit) -> Self {
+            Self(*value)
+      }
 }
 
 impl From<Tile> for Bitboard {
-     fn from(value: Tile) -> Self {
-          Self(*value.as_bit())
-     }
+      fn from(value: Tile) -> Self {
+            Self(*value.as_bit())
+      }
 }
 
 #[cfg(test)]
 mod tests {
-     use super::*;
+      use super::*;
 
-     #[test]
-     fn tile_index() {
-          assert2::assert!(rf('a', 1) == rc(7, 0));
-          assert2::assert!(rf('a', 8) == rc(0, 0));
-          assert2::assert!(rf('h', 1) == rc(7, 7));
-          assert2::assert!(rf('h', 8) == rc(0, 7));
-     }
+      #[test]
+      fn tile_index() {
+            assert2::assert!(rf('a', 1) == rc(7, 0));
+            assert2::assert!(rf('a', 8) == rc(0, 0));
+            assert2::assert!(rf('h', 1) == rc(7, 7));
+            assert2::assert!(rf('h', 8) == rc(0, 7));
+      }
 
-     #[test]
-     fn bb_pretty_printing() {
-          assert2::assert!(format!("{}", Bitboard::rf('a', 8)).trim().starts_with('1'));
-          assert2::assert!(format!("{}", Bitboard::rf('h', 1)).trim().ends_with('1'));
-     }
+      #[test]
+      fn bb_pretty_printing() {
+            assert2::assert!(format!("{}", Bitboard::rf('a', 8)).trim().starts_with('1'));
+            assert2::assert!(format!("{}", Bitboard::rf('h', 1)).trim().ends_with('1'));
+      }
 
-     #[test]
-     fn bb_bit_count() {
-          assert2::assert!(Bitboard::NULL.count() == 0);
-          assert2::assert!(Bitboard::ALL.count() == 64);
-     }
+      #[test]
+      fn bb_bit_count() {
+            assert2::assert!(Bitboard::NULL.count() == 0);
+            assert2::assert!(Bitboard::ALL.count() == 64);
+      }
 
-     #[test]
-     fn bb_msb() {
-          assert2::assert!(Bitboard::from_tile(Tile::A8).msb() == 0);
-          assert2::assert!(Bitboard::from_tile(Tile::H1).msb() == 63);
-     }
+      #[test]
+      fn bb_msb() {
+            assert2::assert!(Bitboard::from_tile(Tile::A8).msb() == 63);
+            assert2::assert!(Bitboard::from_tile(Tile::H1).msb() == 0);
+      }
 
-     #[test]
-     fn bb_lsb() {
-          assert2::assert!(Bitboard::from_tile(Tile::A8).lsb() == 0);
-          assert2::assert!(Bitboard::from_tile(Tile::H1).lsb() == 63);
-     }
+      #[test]
+      fn bb_lsb() {
+            assert2::assert!(Bitboard::from_tile(Tile::A8).lsb() == 0);
+            assert2::assert!(Bitboard::from_tile(Tile::H1).lsb() == 63);
+      }
 
-     #[test]
-     fn bb_sanity() {
-          assert2::assert!(Bitboard::NULL.0 == 0);
-          assert2::assert!(Bitboard::NULL.zero());
-          assert2::assert!(Bitboard::ALL.0 == !0);
-          assert2::assert!(Bitboard::ALL.nonzero());
-     }
+      #[test]
+      fn bb_sanity() {
+            assert2::assert!(Bitboard::NULL.0 == 0);
+            assert2::assert!(Bitboard::NULL.zero());
+            assert2::assert!(Bitboard::ALL.0 == !0);
+            assert2::assert!(Bitboard::ALL.nonzero());
+      }
 
-     #[test]
-     fn count_ones() {
-          assert2::assert!(Bitboard::from_tile(Tile::A8).count_ones() == 1);
-          assert2::assert!(Bitboard::from_tile(Tile::H1).count_ones() == 1);
-          assert2::assert!(Bitboard::from_tile(Tile::A1).count_ones() == 1);
-          assert2::assert!(Bitboard::from_tile(Tile::H8).count_ones() == 1);
-     }
+      #[test]
+      fn count_ones() {
+            assert2::assert!(Bitboard::from_tile(Tile::A8).count_ones() == 1);
+            assert2::assert!(Bitboard::from_tile(Tile::H1).count_ones() == 1);
+            assert2::assert!(Bitboard::from_tile(Tile::A1).count_ones() == 1);
+            assert2::assert!(Bitboard::from_tile(Tile::H8).count_ones() == 1);
+      }
 
-     #[test]
+      #[test]
      #[rustfmt::skip]
      fn tile_rf() {
           assert2::assert!(
@@ -684,7 +706,7 @@ mod tests {
           );
      }
 
-     #[test]
+      #[test]
      #[rustfmt::skip]
      fn bb_shift_north() {
           assert2::assert!(
@@ -712,7 +734,7 @@ mod tests {
           );
      }
 
-     #[test]
+      #[test]
      #[rustfmt::skip]
      fn bb_shift_south() {
           assert2::assert!(
@@ -740,7 +762,7 @@ mod tests {
           );
      }
 
-     #[test]
+      #[test]
      #[rustfmt::skip]
      fn bb_shift_east() {
           assert2::assert!(
@@ -768,7 +790,7 @@ mod tests {
           );
      }
 
-     #[test]
+      #[test]
      #[rustfmt::skip]
      fn bb_shift_west() {
           assert2::assert!(
@@ -796,7 +818,7 @@ mod tests {
           );
      }
 
-     #[test]
+      #[test]
      #[rustfmt::skip]
      fn bb_shift_nw() {
           assert2::assert!(
@@ -824,7 +846,7 @@ mod tests {
           );
      }
 
-     #[test]
+      #[test]
      #[rustfmt::skip]
      fn bb_shift_ne() {
           assert2::assert!(
@@ -852,7 +874,7 @@ mod tests {
           );
      }
 
-     #[test]
+      #[test]
      #[rustfmt::skip]
      fn bb_shift_se() {
           assert2::assert!(
@@ -880,7 +902,7 @@ mod tests {
           );
      }
 
-     #[test]
+      #[test]
      #[rustfmt::skip]
      fn bb_shift_sw() {
           assert2::assert!(

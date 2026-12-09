@@ -41,18 +41,18 @@ impl FenSerializable for Chess {
 
             for chr in parts.next().ok_or_else(parse_error)?.chars() {
                   out.side = match chr {
-                        'w' => Side::White,
-                        'b' => Side::Black,
+                        'w' => White,
+                        'b' => Black,
                         _ => continue,
                   };
             }
 
             for chr in parts.next().ok_or_else(parse_error)?.chars() {
                   out.castle |= match chr {
-                        'q' => enumflags2::BitFlags::from_flag(CanCastle::BlackQueen),
-                        'k' => enumflags2::BitFlags::from_flag(CanCastle::BlackKing),
-                        'Q' => enumflags2::BitFlags::from_flag(CanCastle::WhiteQueen),
-                        'K' => enumflags2::BitFlags::from_flag(CanCastle::WhiteKing),
+                        'q' => enumflags2::BitFlags::from_flag(BlackQueen),
+                        'k' => enumflags2::BitFlags::from_flag(BlackKing),
+                        'Q' => enumflags2::BitFlags::from_flag(WhiteQueen),
+                        'K' => enumflags2::BitFlags::from_flag(WhiteKing),
                         _ => continue,
                   }
             }
@@ -106,18 +106,18 @@ impl FenSerializable for Chess {
             out.push(' ');
 
             match self.side {
-                  Side::Black => out.push('b'),
-                  Side::White => out.push('w'),
+                  Black => out.push('b'),
+                  White => out.push('w'),
             }
             out.push(' ');
 
             let castle = self.castle.into_iter().collect::<Vec<_>>();
             for c in castle.iter().rev() {
                   match c {
-                        CanCastle::BlackQueen => out.push('q'),
-                        CanCastle::BlackKing => out.push('k'),
-                        CanCastle::WhiteQueen => out.push('Q'),
-                        CanCastle::WhiteKing => out.push('K'),
+                        BlackQueen => out.push('q'),
+                        BlackKing => out.push('k'),
+                        WhiteQueen => out.push('Q'),
+                        WhiteKing => out.push('K'),
                   }
             }
             if self.castle.is_empty() {
