@@ -1,5 +1,3 @@
-use std::fmt;
-use std::marker;
 use std::ops;
 
 #[rustfmt::skip]
@@ -36,37 +34,44 @@ const _: () = {
     rank-file ordering
     */
      assert!("[
-8.  .  .  .  .  .  .  .
-7.  .  .  .  .  .  .  .
-6.  .  .  .  .  .  .  .
-5.  .  .  .  .  .  .  .
-4.  .  .  .  .  .  .  .
-3.  .  .  .  .  .  .  .
-2.  .  .  .  .  .  .  .
-1.  .  .  .  .  .  .  .
-.a  b  c  d  e  f  g  h
+8 .  .  .  .  .  .  .  .
+7 .  .  .  .  .  .  .  .
+6 .  .  .  .  .  .  .  .
+5 .  .  .  .  .  .  .  .
+4 .  .  .  .  .  .  .  .
+3 .  .  .  .  .  .  .  .
+2 .  .  .  .  .  .  .  .
+1 .  .  .  .  .  .  .  .
+. a  b  c  d  e  f  g  h
      ]".is_ascii());
-};
-
-const _: () = {
-     assert!(Bitboard::NULL.zero());
-     assert!(Bitboard::NULL.0 == 0);
-     assert!(Bitboard::ALL.nonzero());
-     assert!(Bitboard::ALL.0 == 0xffffffffffffffff);
 };
 
 type Index = u8;
 type Board = u64;
 
+#[repr(u8)]
+#[enumflags2::bitflags]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum CanCastle {
+     BlackQueen,
+     BlackKing,
+     WhiteQueen,
+     WhiteKing,
+}
+
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Side {
+     #[default]
      Black,
      White,
 }
 
+pub const SIDES: [Side; 2] = [Side::Black, Side::White];
+
 #[rustfmt::skip]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Class {
+     #[default]
      Pawn,
      Knight,
      Bishop,
@@ -75,10 +80,25 @@ pub enum Class {
      King,
 }
 
+pub const CLASSES: [Class; 6] = [
+     Class::Pawn,
+     Class::Knight,
+     Class::Bishop,
+     Class::Rook,
+     Class::Queen,
+     Class::King,
+];
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Piece {
      pub side: Side,
      pub class: Class,
+}
+
+impl Piece {
+     pub fn new(side: Side, class: Class) -> Self {
+          Self { side, class }
+     }
 }
 
 #[rustfmt::skip]
@@ -158,6 +178,10 @@ impl Tile {
 
      pub const fn as_bit(self) -> Bit {
           Bit(1_u64 << self.0)
+     }
+
+     pub const fn as_offset(self) -> usize {
+          self.0 as usize
      }
 }
 
@@ -507,9 +531,39 @@ impl ops::DerefMut for Bitboard {
      }
 }
 
-impl fmt::Debug for Bitboard {
-     fn fmt(&self, fmt: &mut fmt::Formatter) -> fmt::Result {
-          writeln!(fmt, "{}", self)
+impl PartialEq<Board> for Bitboard {
+     fn eq(&self, other: &Board) -> bool {
+          &self.0 == other
+     }
+}
+
+impl PartialOrd<Board> for Bitboard {
+     fn partial_cmp(&self, other: &Board) -> Option<std::cmp::Ordering> {
+          self.0.partial_cmp(other)
+     }
+}
+
+impl PartialEq<Bit> for Bitboard {
+     fn eq(&self, other: &Bit) -> bool {
+          self.0 == other.0
+     }
+}
+
+impl PartialOrd<Bit> for Bitboard {
+     fn partial_cmp(&self, other: &Bit) -> Option<std::cmp::Ordering> {
+          self.0.partial_cmp(&other.0)
+     }
+}
+
+impl PartialEq<Tile> for Bitboard {
+     fn eq(&self, other: &Tile) -> bool {
+          self.0 == *other.as_bit()
+     }
+}
+
+impl PartialOrd<Tile> for Bitboard {
+     fn partial_cmp(&self, other: &Tile) -> Option<std::cmp::Ordering> {
+          self.0.partial_cmp(&other.as_bit())
      }
 }
 
@@ -522,60 +576,6 @@ impl From<Bit> for Bitboard {
 impl From<Tile> for Bitboard {
      fn from(value: Tile) -> Self {
           Self(*value.as_bit())
-     }
-}
-
-impl fmt::Display for Bitboard {
-     fn fmt(&self, fmt: &mut fmt::Formatter) -> fmt::Result {
-          for row in 0..8 {
-               for col in 0..8 {
-                    if col > 0 {
-                         write!(fmt, " ")?;
-                    }
-                    write!(
-                         fmt,
-                         "{}",
-                         match (*self & rc(row, col)).nonzero() {
-                              true => '1',
-                              false => '0',
-                         }
-                    )?;
-               }
-               writeln!(fmt)?;
-          }
-          Ok(())
-     }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct EnumMap<const N: usize, T, I>(([T; N], marker::PhantomData<I>));
-
-impl<const N: usize, T, I> ops::Index<I> for EnumMap<N, T, I>
-where
-     I: Into<usize>,
-{
-     type Output = T;
-
-     fn index(&self, index: I) -> &Self::Output {
-          &self.0.0[index.into()]
-     }
-}
-
-impl<const N: usize, T, I> ops::IndexMut<I> for EnumMap<N, T, I>
-where
-     I: Into<usize>,
-{
-     fn index_mut(&mut self, index: I) -> &mut Self::Output {
-          &mut self.0.0[index.into()]
-     }
-}
-
-impl<const N: usize, T, I> Default for EnumMap<N, T, I>
-where
-     T: Default + Copy,
-{
-     fn default() -> Self {
-          Self(([T::default(); N], marker::PhantomData))
      }
 }
 
@@ -616,6 +616,14 @@ mod tests {
      }
 
      #[test]
+     fn bb_sanity() {
+          assert2::assert!(Bitboard::NULL.0 == 0);
+          assert2::assert!(Bitboard::NULL.zero());
+          assert2::assert!(Bitboard::ALL.0 == !0);
+          assert2::assert!(Bitboard::ALL.nonzero());
+     }
+
+     #[test]
      fn count_ones() {
           assert2::assert!(Bitboard::from_tile(Tile::A8).count_ones() == 1);
           assert2::assert!(Bitboard::from_tile(Tile::H1).count_ones() == 1);
@@ -636,7 +644,7 @@ mod tests {
 0, 0, 0, 0, 0, 0, 0, 0,
 0, 0, 0, 0, 0, 0, 0, 0,
 1, 0, 0, 0, 0, 0, 0, 0,
-               ]) == Tile::A1.into()
+               ]) == Tile::A1
           );
           assert2::assert!(
                bb([
@@ -648,7 +656,7 @@ mod tests {
 0, 0, 0, 0, 0, 0, 0, 0,
 0, 0, 0, 0, 0, 0, 0, 0,
 0, 0, 0, 0, 0, 0, 0, 0,
-               ]) == Tile::A8.into()
+               ]) == Tile::A8
           );
           assert2::assert!(
                bb([
@@ -660,7 +668,7 @@ mod tests {
 0, 0, 0, 0, 0, 0, 0, 0,
 0, 0, 0, 0, 0, 0, 0, 0,
 0, 0, 0, 0, 0, 0, 0, 1,
-               ]) == Tile::H1.into()
+               ]) == Tile::H1
           );
           assert2::assert!(
                bb([
@@ -672,7 +680,7 @@ mod tests {
 0, 0, 0, 0, 0, 0, 0, 0,
 0, 0, 0, 0, 0, 0, 0, 0,
 0, 0, 0, 0, 0, 0, 0, 0,
-               ]) == Tile::H8.into()
+               ]) == Tile::H8
           );
      }
 

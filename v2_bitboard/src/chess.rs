@@ -1,9 +1,18 @@
 use crate::board::*;
 use crate::moves::*;
+use crate::stack::*;
+use crate::types::*;
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, Copy)]
 pub struct Chess {
      pub board: Board,
+     pub side: Side,
+     pub ep: Option<Tile>,
+     pub castle: enumflags2::BitFlags<CanCastle>,
+     pub half_cloc: usize,
+     pub full_cloc: usize,
+
+     pub vis_board: Stack<64, Option<Piece>>,
 }
 
 impl Chess {

@@ -18,9 +18,7 @@ impl<const N: usize, T> Stack<N, T> {
           T: Copy,
      {
           debug_assert!(len < N);
-
           let mut wrapped_items = [mem::MaybeUninit::uninit(); N];
-
           let mut idx = 0;
           while idx < N {
                wrapped_items[idx] = mem::MaybeUninit::new(items[idx]);
