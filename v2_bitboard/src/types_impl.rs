@@ -108,7 +108,7 @@ impl fmt::Display for Piece {
 
 impl fmt::Debug for Bitboard {
       fn fmt(&self, fmt: &mut fmt::Formatter) -> fmt::Result {
-            write!(fmt, "{}", self)
+            write!(fmt, "\n{}", self)
       }
 }
 

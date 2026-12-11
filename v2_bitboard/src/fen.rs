@@ -28,7 +28,7 @@ impl FenSerializable for Chess {
                   }
                   if chr.is_alphabetic() {
                         let piece = Piece::try_from(chr)?;
-                        out.board.set(piece, Tile::idx(idx));
+                        out.board.put(piece, Tile::idx(idx));
                         idx += 1;
                         continue;
                   }

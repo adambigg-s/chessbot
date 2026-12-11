@@ -38,3 +38,29 @@ where
             Self(([T::default(); N], marker::PhantomData))
       }
 }
+
+#[cfg(test)]
+mod tests {
+
+      use super::*;
+
+      #[rustfmt::skip]
+      enum TestEnum { A, B, C, }
+
+      impl From<TestEnum> for usize {
+            fn from(value: TestEnum) -> Self {
+                  value as usize
+            }
+      }
+
+      #[test]
+      fn em_get_set() {
+            let mut em = EnumMap::<3, i32, TestEnum>::default();
+            em[TestEnum::A] = 1;
+            em[TestEnum::B] = 2;
+            em[TestEnum::C] = 3;
+            assert2::assert!(em[TestEnum::A] == 1);
+            assert2::assert!(em[TestEnum::B] == 2);
+            assert2::assert!(em[TestEnum::C] == 3);
+      }
+}

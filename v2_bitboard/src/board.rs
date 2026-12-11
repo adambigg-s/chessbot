@@ -4,15 +4,25 @@ use crate::types::*;
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct Board {
-      pieces: EnumMap<UNIQUE_CLASSES, Bitboard, Class>,
-      occupied: EnumMap<UNIQUE_SIDES, Bitboard, Side>,
+      pub pieces: EnumMap<UNIQUE_CLASSES, Bitboard, Class>,
+      pub occupied: EnumMap<UNIQUE_SIDES, Bitboard, Side>,
       // pub undo: UndoSomething
 }
 
 impl Board {
-      pub fn set(&mut self, piece: Piece, tile: Tile) {
+      pub fn toggle(&mut self, piece: Piece, tile: Tile) {
             self.pieces[piece.class] ^= tile;
             self.occupied[piece.side] ^= tile;
+      }
+
+      pub fn put(&mut self, piece: Piece, tile: Tile) {
+            self.pieces[piece.class] |= tile;
+            self.occupied[piece.side] |= tile;
+      }
+
+      pub fn remove(&mut self, piece: Piece, tile: Tile) {
+            self.pieces[piece.class] &= !tile;
+            self.occupied[piece.side] &= !tile;
       }
 
       pub fn get(&self, tile: Tile) -> Option<Piece> {
@@ -51,7 +61,7 @@ impl Board {
             self.occupied[Black] | self.occupied[White]
       }
 
-      pub fn board(&self, side: Side, class: Class) -> Bitboard {
+      pub fn bb(&self, side: Side, class: Class) -> Bitboard {
             self.occupied[side] & self.pieces[class]
       }
 }
@@ -63,7 +73,7 @@ mod tests {
       #[test]
       fn panic() {
             let mut board = Board::default();
-            board.set(Piece::new(Black, Queen), Tile::A1);
+            board.put(Piece::new(Black, Queen), Tile::A1);
             dbg!(board);
             panic!();
       }

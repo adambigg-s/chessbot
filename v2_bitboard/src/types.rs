@@ -1,3 +1,4 @@
+use std::cmp;
 use std::ops;
 
 #[rustfmt::skip]
@@ -49,8 +50,6 @@ const _: () = {
 type Index = u8;
 type Board = u64;
 
-pub use CanCastle::*;
-
 #[repr(u8)]
 #[enumflags2::bitflags]
 #[allow(unused_qualifications)]
@@ -62,7 +61,7 @@ pub enum CanCastle {
       WhiteKing,
 }
 
-pub use Side::*;
+pub use CanCastle::*;
 
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Side {
@@ -71,9 +70,20 @@ pub enum Side {
       White,
 }
 
-pub const SIDES: [Side; 2] = [Black, White];
+pub use Side::*;
 
-pub use Class::*;
+impl ops::Not for Side {
+      type Output = Side;
+
+      fn not(self) -> Self::Output {
+            match self {
+                  Black => White,
+                  White => Black,
+            }
+      }
+}
+
+pub const SIDES: [Side; 2] = [Black, White];
 
 #[rustfmt::skip]
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -86,6 +96,8 @@ pub enum Class {
      Queen,
      King,
 }
+
+pub use Class::*;
 
 pub const CLASSES: [Class; 6] = [Pawn, Knight, Bishop, Rook, Queen, King];
 
@@ -104,6 +116,8 @@ impl Piece {
 #[rustfmt::skip]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Dir { N, S, E, W, NW, NE, SE, SW, }
+
+pub const DIRS: [Dir; 8] = [Dir::N, Dir::S, Dir::E, Dir::W, Dir::NW, Dir::NE, Dir::SE, Dir::SW];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Bit(Board);
@@ -156,19 +170,19 @@ impl ops::DerefMut for Bit {
       }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Eq)]
 pub struct Tile(Index);
 
 pub const fn rf(file: char, rank: u8) -> Tile {
-      let f = file as u8 - b'a';
+      let c = file as u8 - b'a';
       let r = 8 - rank;
-      Tile(8 * r + f)
+      rc(r, c)
 }
 
 pub const fn rc(row: u8, col: u8) -> Tile {
       let f = col;
       let r = row;
-      Tile(8 * r + f)
+      Tile(r << 3 | f)
 }
 
 impl Tile {
@@ -228,6 +242,14 @@ impl Tile {
      pub const H7: Tile = rf('h', 7); pub const H8: Tile = rf('h', 8);
 }
 
+impl ops::Not for Tile {
+      type Output = Self;
+
+      fn not(self) -> Self::Output {
+            Self(!self.0)
+      }
+}
+
 impl ops::Deref for Tile {
       type Target = u8;
 
@@ -239,6 +261,18 @@ impl ops::Deref for Tile {
 impl ops::DerefMut for Tile {
       fn deref_mut(&mut self) -> &mut Self::Target {
             &mut self.0
+      }
+}
+
+impl PartialEq for Tile {
+      fn eq(&self, other: &Self) -> bool {
+            self.0 == other.0
+      }
+}
+
+impl PartialOrd for Tile {
+      fn partial_cmp(&self, other: &Self) -> Option<cmp::Ordering> {
+            self.0.partial_cmp(&other.0)
       }
 }
 
@@ -321,6 +355,14 @@ impl Bitboard {
             Self(1_u64 << idx)
       }
 
+      pub const fn literal(lit: u64) -> Self {
+            Self(lit)
+      }
+
+      pub const fn from_bit(bit: Bit) -> Self {
+            Self(bit.0)
+      }
+
       pub const fn from_tile(tile: Tile) -> Self {
             Self(1_u64 << tile.0)
       }
@@ -394,6 +436,22 @@ impl ops::Not for Bitboard {
 
       fn not(self) -> Self::Output {
             Self(!self.0)
+      }
+}
+
+impl ops::Add<Self> for Bitboard {
+      type Output = Self;
+
+      fn add(self, rhs: Self) -> Self::Output {
+            Self(self.0 + rhs.0)
+      }
+}
+
+impl ops::Sub<Self> for Bitboard {
+      type Output = Self;
+
+      fn sub(self, rhs: Self) -> Self::Output {
+            Self(self.0 - rhs.0)
       }
 }
 
@@ -560,7 +618,7 @@ impl PartialEq<Board> for Bitboard {
 }
 
 impl PartialOrd<Board> for Bitboard {
-      fn partial_cmp(&self, other: &Board) -> Option<std::cmp::Ordering> {
+      fn partial_cmp(&self, other: &Board) -> Option<cmp::Ordering> {
             self.0.partial_cmp(other)
       }
 }
@@ -572,7 +630,7 @@ impl PartialEq<Bit> for Bitboard {
 }
 
 impl PartialOrd<Bit> for Bitboard {
-      fn partial_cmp(&self, other: &Bit) -> Option<std::cmp::Ordering> {
+      fn partial_cmp(&self, other: &Bit) -> Option<cmp::Ordering> {
             self.0.partial_cmp(&other.0)
       }
 }
@@ -584,7 +642,7 @@ impl PartialEq<Tile> for Bitboard {
 }
 
 impl PartialOrd<Tile> for Bitboard {
-      fn partial_cmp(&self, other: &Tile) -> Option<std::cmp::Ordering> {
+      fn partial_cmp(&self, other: &Tile) -> Option<cmp::Ordering> {
             self.0.partial_cmp(&other.as_bit())
       }
 }

@@ -1,4 +1,6 @@
 #![deny(unused_qualifications)]
+#![allow(unused_features)]
+#![feature(uint_gather_scatter_bits)]
 
 pub mod board;
 pub mod chess;
@@ -21,20 +23,22 @@ fn main() -> anyhow::Result<()> {
       println!("Hello, world!");
 
       let mut chess = Chess::default();
-      chess.board.set(Piece::new(Black, Bishop), Tile::A1);
-      chess.board.set(Piece::new(White, King), Tile::D3);
-      chess.board.set(Piece::new(Black, Rook), Tile::A7);
+      chess.board.put(Piece::new(Black, Bishop), Tile::A1);
+      chess.board.put(Piece::new(White, King), Tile::D3);
+      chess.board.put(Piece::new(Black, Rook), Tile::A7);
       chess.print();
 
       let mut chess = Chess::from_fen(consts::DEFAULT_FEN)?;
       chess.print();
       println!("FEN: {}", chess.to_fen()?);
 
-      let mut chess = Chess::default();
-      chess.board.set(Piece::new(White, Rook), Tile::D4);
+      // let mut chess = Chess::default();
+      chess.board.put(Piece::new(White, Rook), Tile::D4);
       dbg!(chess.mvs());
 
-      uci::uci(&mut chess)?;
+      dbg!(chess.mvcache);
+
+      // uci::uci(&mut chess)?;
 
       Ok(())
 }

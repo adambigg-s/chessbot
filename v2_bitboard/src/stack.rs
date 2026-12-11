@@ -14,11 +14,24 @@ impl<const N: usize, T> Stack<N, T> {
             Self { len: 0, cap: N, items: [const { mem::MaybeUninit::uninit() }; N] }
       }
 
+      pub const fn filled(value: T) -> Self
+      where
+            T: Copy,
+      {
+            let mut out = Self::new();
+            let mut idx = 0;
+            while idx < N {
+                  out.push(value);
+                  idx += 1;
+            }
+            out
+      }
+
       pub const fn from_parts(len: usize, items: [T; N]) -> Self
       where
             T: Copy,
       {
-            debug_assert!(len < N);
+            debug_assert!(len <= N);
             let mut wrapped_items = [mem::MaybeUninit::uninit(); N];
             let mut idx = 0;
             while idx < N {

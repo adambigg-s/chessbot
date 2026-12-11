@@ -14,6 +14,8 @@ pub struct Chess {
       pub half_cloc: usize,
       pub full_cloc: usize,
 
+      pub mvcache: MvCache,
+
       pub vis_board: Stack<64, Option<Piece>>,
 }
 
@@ -39,8 +41,10 @@ impl Chess {
 
             for side in SIDES {
                   for class in CLASSES {
-                        MvGen { piece: Piece::new(side, class), bb: self.board.board(side, class) }
-                              .generate(&mut out);
+                        // MvGen { piece: Piece::new(side, class), bb: self.board.board(side, class) }
+                        // .generate(&mut out, &self.mvcache);
+                        MvGen { board: &self.board, cache: &self.mvcache }
+                              .generate(Piece::new(side, class), self.board.bb(side, class));
                   }
             }
 
