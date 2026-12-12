@@ -9,6 +9,7 @@ pub mod consts;
 pub mod enummap;
 pub mod fen;
 pub mod moves;
+pub mod moves_impl;
 pub mod perft;
 pub mod stack;
 pub mod types;
@@ -20,25 +21,33 @@ use crate::fen::*;
 use crate::types::*;
 
 fn main() -> anyhow::Result<()> {
-      println!("Hello, world!");
+        println!("Hello, world!");
 
-      let mut chess = Chess::default();
-      chess.board.put(Piece::new(Black, Bishop), Tile::A1);
-      chess.board.put(Piece::new(White, King), Tile::D3);
-      chess.board.put(Piece::new(Black, Rook), Tile::A7);
-      chess.print();
+        let mut chess = Chess::default();
+        chess.board.put(Piece::new(Black, Bishop), Tile::A1);
+        chess.board.put(Piece::new(White, King), Tile::D3);
+        chess.board.put(Piece::new(Black, Rook), Tile::A7);
+        chess.print();
 
-      let mut chess = Chess::from_fen(consts::DEFAULT_FEN)?;
-      chess.print();
-      println!("FEN: {}", chess.to_fen()?);
+        let mut chess = Chess::from_fen(consts::DEFAULT_FEN)?;
+        chess.print();
+        println!("FEN: {}", chess.to_fen()?);
 
-      // let mut chess = Chess::default();
-      chess.board.put(Piece::new(White, Rook), Tile::D4);
-      dbg!(chess.mvs());
+        // let mut chess = Chess::default();
+        // chess.board.put(Piece::new(White, Rook), Tile::D4);
+        // chess.board.put(Piece::new(White, Knight), Tile::D3);
+        // chess.board.put(Piece::new(White, King), Tile::C5);
+        println!("{}", chess.mvs());
+        // println!("{:?}", chess.mvcache);
 
-      dbg!(chess.mvcache);
+        for i in 0..8 {
+                for j in 0..8 {
+                        print!("{} ", chess.mvs_at(rc(i, j)).inner.len());
+                }
+                println!();
+        }
 
-      // uci::uci(&mut chess)?;
+        uci::uci(&mut chess)?;
 
-      Ok(())
+        Ok(())
 }

@@ -1,75 +1,170 @@
-use crate::board::Board;
+use crate::board::*;
 use crate::consts::*;
-use crate::stack::Stack;
+use crate::stack::*;
 use crate::types::*;
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum MvKind {
-      #[default]
-      Quiet,
-      Capture,
-      EnPassant,
-      Castle,
+        #[default]
+        Quiet,
+        Capture,
+        EnPassant,
+        Castle,
 }
 
 pub use MvKind::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Mv {
-      pub from: Tile,
-      pub to: Tile,
-      pub kind: MvKind,
+        pub from: Tile,
+        pub to: Tile,
+        pub kind: MvKind,
 }
 
 #[derive(Debug, Default, Clone, Copy)]
 pub struct MvSet {
-      pub inner: Stack<MAX_MOVES, Mv>,
+        pub inner: Stack<MAX_MOVES, Mv>,
 }
 
 #[derive(Debug, Clone, Copy)]
 pub struct MvCache {
-      pub rook: [Bitboard; 64],
-      pub bishop: [Bitboard; 64],
-      pub knight: [Bitboard; 64],
-      pub king: [Bitboard; 64],
+        pub rook: [Bitboard; 64],
+        pub bishop: [Bitboard; 64],
+        pub knight: [Bitboard; 64],
+        pub king: [Bitboard; 64],
+
+        pub behind: [[Bitboard; 64]; 64],
 }
 
 impl Default for MvCache {
-      fn default() -> Self {
-            Self::generate()
-      }
+        fn default() -> Self {
+                Self::generate()
+        }
 }
 
 impl MvCache {
-      pub fn generate() -> Self {
-            let mut rook = [Bitboard::NULL; 64];
-            for i in 0..64 {
-                  let orig = Bitboard::idx(i);
-                  let mut bb = Bitboard::NULL;
-                  let (mut n, mut s, mut e, mut w) = (orig, orig, orig, orig);
-                  loop {
-                        let prev = bb;
+        pub fn generate() -> Self {
+                let rook = rook_attack();
+                let bishop = bisohp_attack();
+                let knight = knight_attack();
+                let king = king_attack();
 
-                        n = n.shift(Dir::N);
-                        s = s.shift(Dir::S);
-                        e = e.shift(Dir::E);
-                        w = w.shift(Dir::W);
+                let behind = behind_boards();
 
-                        bb |= n | s | e | w;
+                Self { rook, bishop, knight, king, behind }
+        }
+}
 
-                        if bb == prev {
-                              break;
+fn behind_boards() -> [[Bitboard; 64]; 64] {
+        let mut out = [[Bitboard::NULL; 64]; 64];
+        for i in 0..64 {
+                let o = Tile::idx(i);
+                let (ro, co) = o.row_col();
+                for j in 0..64 {
+                        let d = Tile::idx(j);
+                        let (ri, ci) = d.row_col();
+
+                        let dy = ri as i8 - ro as i8;
+                        let dx = ci as i8 - co as i8;
+
+                        if dy != 0 && dx != 0 && dy.abs() != dx.abs() {
+                                continue;
                         }
-                  }
-                  rook[i as usize] = bb;
-            }
 
-            let mut bishop = [Bitboard::NULL; 64];
-            for i in 0..64 {
-                  let orig = Bitboard::idx(i);
-                  let mut bb = Bitboard::NULL;
-                  let (mut ne, mut se, mut nw, mut sw) = (orig, orig, orig, orig);
-                  loop {
+                        if dy == 0 {
+                                if dx > 0 {
+                                        out[i as usize][j as usize] = shift_off_board(ci, ri, Dir::E);
+                                } else {
+                                        out[i as usize][j as usize] = shift_off_board(ci, ri, Dir::W);
+                                }
+                        }
+
+                        if dx == 0 {
+                                if dy > 0 {
+                                        out[i as usize][j as usize] = shift_off_board(ci, ri, Dir::S);
+                                } else {
+                                        out[i as usize][j as usize] = shift_off_board(ci, ri, Dir::N);
+                                }
+                        }
+
+                        if dy.abs() == dx.abs() {
+                                if dy > 0 && dx > 0 {
+                                        out[i as usize][j as usize] = shift_off_board(ci, ri, Dir::SE);
+                                }
+                                if dy > 0 && dx < 0 {
+                                        out[i as usize][j as usize] = shift_off_board(ci, ri, Dir::SW);
+                                }
+                                if dy < 0 && dx > 0 {
+                                        out[i as usize][j as usize] = shift_off_board(ci, ri, Dir::NW);
+                                }
+                                if dy < 0 && dx < 0 {
+                                        out[i as usize][j as usize] = shift_off_board(ci, ri, Dir::NE);
+                                }
+                        }
+                }
+        }
+        out
+}
+
+fn shift_off_board(x: u8, y: u8, dir: Dir) -> Bitboard {
+        let mut s = Bitboard::rc(y, x);
+        let mut bb = Bitboard::NULL;
+        loop {
+                let prev = bb;
+
+                s = s.shift(dir);
+                bb |= s;
+
+                if bb == prev {
+                        break;
+                }
+        }
+        bb
+}
+
+fn king_attack() -> [Bitboard; 64] {
+        let mut king = [Bitboard::NULL; 64];
+        for i in 0..64 {
+                let o = Bitboard::idx(i);
+                let mut bb = Bitboard::NULL;
+
+                for d in DIRS {
+                        bb |= o.shift(d);
+                }
+
+                king[i as usize] = bb;
+        }
+        king
+}
+
+fn knight_attack() -> [Bitboard; 64] {
+        let mut knight = [Bitboard::NULL; 64];
+        for i in 0..64 {
+                let o = Bitboard::idx(i);
+                let mut bb = Bitboard::NULL;
+
+                bb |= o.shift(Dir::NE).shift(Dir::N);
+                bb |= o.shift(Dir::NE).shift(Dir::E);
+                bb |= o.shift(Dir::NW).shift(Dir::N);
+                bb |= o.shift(Dir::NW).shift(Dir::W);
+                bb |= o.shift(Dir::SE).shift(Dir::S);
+                bb |= o.shift(Dir::SE).shift(Dir::E);
+                bb |= o.shift(Dir::SW).shift(Dir::S);
+                bb |= o.shift(Dir::SW).shift(Dir::W);
+
+                knight[i as usize] = bb;
+        }
+        knight
+}
+
+fn bisohp_attack() -> [Bitboard; 64] {
+        let mut bishop = [Bitboard::NULL; 64];
+        for i in 0..64 {
+                let orig = Bitboard::idx(i);
+                let mut bb = Bitboard::NULL;
+                let (mut ne, mut se, mut nw, mut sw) = (orig, orig, orig, orig);
+
+                loop {
                         let prev = bb;
 
                         ne = ne.shift(Dir::N).shift(Dir::E);
@@ -80,88 +175,289 @@ impl MvCache {
                         bb |= ne | se | nw | sw;
 
                         if bb == prev {
-                              break;
+                                break;
                         }
-                  }
-                  bishop[i as usize] = bb;
-            }
+                }
 
-            let mut knight = [Bitboard::NULL; 64];
-            for i in 0..64 {
-                  let o = Bitboard::idx(i);
-                  let mut bb = Bitboard::NULL;
-                  bb |= o.shift(Dir::NE).shift(Dir::N);
-                  bb |= o.shift(Dir::NE).shift(Dir::E);
-                  bb |= o.shift(Dir::NW).shift(Dir::N);
-                  bb |= o.shift(Dir::NW).shift(Dir::W);
-                  bb |= o.shift(Dir::SE).shift(Dir::S);
-                  bb |= o.shift(Dir::SE).shift(Dir::E);
-                  bb |= o.shift(Dir::SW).shift(Dir::S);
-                  bb |= o.shift(Dir::SW).shift(Dir::W);
-                  knight[i as usize] = bb;
-            }
+                bishop[i as usize] = bb;
+        }
+        bishop
+}
 
-            let mut king = [Bitboard::NULL; 64];
-            for i in 0..64 {
-                  let o = Bitboard::idx(i);
-                  let mut bb = Bitboard::NULL;
-                  for d in DIRS {
-                        bb |= o.shift(d);
-                  }
-                  king[i as usize] = bb;
-            }
+fn rook_attack() -> [Bitboard; 64] {
+        let mut rook = [Bitboard::NULL; 64];
+        for i in 0..64 {
+                let orig = Bitboard::idx(i);
+                let mut bb = Bitboard::NULL;
+                let (mut n, mut s, mut e, mut w) = (orig, orig, orig, orig);
 
-            Self { rook, bishop, knight, king }
-      }
+                loop {
+                        let prev = bb;
+
+                        n = n.shift(Dir::N);
+                        s = s.shift(Dir::S);
+                        e = e.shift(Dir::E);
+                        w = w.shift(Dir::W);
+
+                        bb |= n | s | e | w;
+
+                        if bb == prev {
+                                break;
+                        }
+                }
+
+                rook[i as usize] = bb;
+        }
+        rook
 }
 
 pub struct MvGen<'r> {
-      pub board: &'r Board,
-      pub cache: &'r MvCache,
+        pub board: &'r Board,
+        pub cache: &'r MvCache,
 }
 
 impl<'r> MvGen<'r> {
-      pub fn generate(&mut self, piece: Piece, mut bb: Bitboard) -> MvSet {
-            let mut mvset = MvSet::default();
+        pub fn generate(&mut self, piece: Piece, mut bb: Bitboard, mvset: &mut MvSet) /* -> MvSet */
+        {
+                // let mut mvset = MvSet::default();
 
-            while bb > 0 {
-                  let lsb = bb.lsb();
-                  let tile = Tile::idx(lsb);
+                while bb > 0 {
+                        let lsb = bb.lsb();
+                        let tile = Tile::idx(lsb);
 
-                  match piece.class {
-                        Pawn => return mvset,
-                        Knight => return mvset,
-                        Bishop => return mvset,
-                        Rook => self.gen_rook(piece.side, tile, &mut mvset),
-                        Queen => return mvset,
-                        King => return mvset,
-                  }
+                        match piece.class {
+                                Pawn => return,
+                                Knight => self.gen_knight(piece.side, tile, mvset),
+                                Bishop => self.gen_bishop(piece.side, tile, mvset),
+                                Rook => self.gen_rook(piece.side, tile, mvset),
+                                Queen => self.gen_queen(piece.side, tile, mvset),
+                                King => self.gen_king(piece.side, tile, mvset),
+                        }
 
-                  bb ^= tile;
-            }
+                        bb ^= tile;
+                }
 
-            mvset
-      }
+                // mvset
+        }
 
-      fn gen_rook(&self, side: Side, tile: Tile, out: &mut MvSet) {
-            let mut r = self.cache.rook[tile.as_offset()];
-            let mut b = r & self.board.occupied[side];
-            let f = r & self.board.occupied[!side];
+        fn gen_knight(&self, side: Side, tile: Tile, out: &mut MvSet) {
+                let mut k = self.cache.knight[tile.as_offset()] & !self.board.occupied[side];
 
-            // while b > 0 {
-            //       let lsb = b.lsb();
-            //       let lsb_tile = Tile::idx(lsb);
+                while k > 0 {
+                        let b = k.lsb();
+                        let p = Tile::idx(b);
+                        out.inner.push(Mv { from: tile, to: p, kind: Quiet });
 
-            //       if lsb_tile > tile {
-            //             let lower = Bitboard::ALL << lsb.into();
-            //             r &= lower;
-            //       } else {
-            //             let upper = (Bitboard::from_bit(Bit::BIT) << lsb.into()) - Bitboard::literal(1);
+                        k ^= p;
+                }
+        }
 
-            //             r &= upper;
-            //       }
+        fn gen_king(&self, side: Side, tile: Tile, out: &mut MvSet) {
+                let mut k = self.cache.king[tile.as_offset()] & !self.board.occupied[side];
 
-            //       b ^= lsb_tile;
-            // }
-      }
+                while k > 0 {
+                        let b = k.lsb();
+                        let p = Tile::idx(b);
+                        out.inner.push(Mv { from: tile, to: p, kind: Quiet });
+
+                        k ^= p;
+                }
+        }
+
+        fn gen_rook(&self, side: Side, tile: Tile, out: &mut MvSet) {
+                let mut k = self.cache.rook[tile.as_offset()];
+
+                let mut bnb = k;
+                bnb &= !Bitboard::RANK1 & !Bitboard::RANK8 & !Bitboard::FILEA & !Bitboard::FILEH;
+                let mut b = self.board.occupancy() & bnb;
+                while b > 0 {
+                        let p = b.lsb();
+                        k &= !self.cache.behind[tile.as_offset()][p as usize];
+
+                        b &= b - Bitboard::literal(1);
+                }
+
+                k &= !self.board.occupied[side];
+
+                while k > 0 {
+                        let b = k.lsb();
+                        let p = Tile::idx(b);
+                        out.inner.push(Mv { from: tile, to: p, kind: Quiet });
+
+                        k ^= p;
+                }
+        }
+
+        fn gen_bishop(&self, side: Side, tile: Tile, out: &mut MvSet) {
+                let mut k = self.cache.bishop[tile.as_offset()];
+
+                let mut bnb = k;
+                bnb &= !Bitboard::RANK1 & !Bitboard::RANK8 & !Bitboard::FILEA & !Bitboard::FILEH;
+                let mut b = self.board.occupancy() & bnb;
+                while b > 0 {
+                        let p = b.lsb();
+                        k &= !self.cache.behind[tile.as_offset()][p as usize];
+
+                        b &= b - Bitboard::literal(1);
+                }
+
+                k &= !self.board.occupied[side];
+
+                while k > 0 {
+                        let b = k.lsb();
+                        let p = Tile::idx(b);
+                        out.inner.push(Mv { from: tile, to: p, kind: Quiet });
+
+                        k ^= p;
+                }
+        }
+
+        fn gen_queen(&self, side: Side, tile: Tile, out: &mut MvSet) {
+                let mut k = self.cache.rook[tile.as_offset()] | self.cache.bishop[tile.as_offset()];
+
+                let mut bnb = k;
+                bnb &= !Bitboard::RANK1 & !Bitboard::RANK8 & !Bitboard::FILEA & !Bitboard::FILEH;
+                let mut b = self.board.occupancy() & bnb;
+                while b > 0 {
+                        let p = b.lsb();
+                        k &= !self.cache.behind[tile.as_offset()][p as usize];
+
+                        b &= b - Bitboard::literal(1);
+                }
+
+                k &= !self.board.occupied[side];
+
+                while k > 0 {
+                        let b = k.lsb();
+                        let p = Tile::idx(b);
+                        out.inner.push(Mv { from: tile, to: p, kind: Quiet });
+
+                        k ^= p;
+                }
+        }
+}
+
+#[cfg(test)]
+mod tests {
+        use super::*;
+
+        #[test]
+        fn so_e() {
+                #[rustfmt::skip]
+                assert2::assert!(shift_off_board(0, 0, Dir::E) == bb([
+0, 1, 1, 1, 1, 1, 1, 1,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+]));
+        }
+
+        #[test]
+        fn so_w() {
+                #[rustfmt::skip]
+                assert2::assert!(shift_off_board(7, 0, Dir::W) == bb([
+1, 1, 1, 1, 1, 1, 1, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+]));
+        }
+
+        #[test]
+        fn so_s() {
+                #[rustfmt::skip]
+                assert2::assert!(shift_off_board(0, 0, Dir::S) == bb([
+0, 0, 0, 0, 0, 0, 0, 0,
+1, 0, 0, 0, 0, 0, 0, 0,
+1, 0, 0, 0, 0, 0, 0, 0,
+1, 0, 0, 0, 0, 0, 0, 0,
+1, 0, 0, 0, 0, 0, 0, 0,
+1, 0, 0, 0, 0, 0, 0, 0,
+1, 0, 0, 0, 0, 0, 0, 0,
+1, 0, 0, 0, 0, 0, 0, 0,
+]));
+        }
+
+        #[test]
+        fn so_n() {
+                #[rustfmt::skip]
+                assert2::assert!(shift_off_board(0, 7, Dir::N) == bb([
+1, 0, 0, 0, 0, 0, 0, 0,
+1, 0, 0, 0, 0, 0, 0, 0,
+1, 0, 0, 0, 0, 0, 0, 0,
+1, 0, 0, 0, 0, 0, 0, 0,
+1, 0, 0, 0, 0, 0, 0, 0,
+1, 0, 0, 0, 0, 0, 0, 0,
+1, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+]));
+        }
+
+        #[test]
+        fn so_ne() {
+                #[rustfmt::skip]
+                assert2::assert!(shift_off_board(0, 7, Dir::NE) == bb([
+0, 0, 0, 0, 0, 0, 0, 1,
+0, 0, 0, 0, 0, 0, 1, 0,
+0, 0, 0, 0, 0, 1, 0, 0,
+0, 0, 0, 0, 1, 0, 0, 0,
+0, 0, 0, 1, 0, 0, 0, 0,
+0, 0, 1, 0, 0, 0, 0, 0,
+0, 1, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+]));
+        }
+
+        #[test]
+        fn so_nw() {
+                #[rustfmt::skip]
+                assert2::assert!(shift_off_board(7, 7, Dir::NW) == bb([
+1, 0, 0, 0, 0, 0, 0, 0,
+0, 1, 0, 0, 0, 0, 0, 0,
+0, 0, 1, 0, 0, 0, 0, 0,
+0, 0, 0, 1, 0, 0, 0, 0,
+0, 0, 0, 0, 1, 0, 0, 0,
+0, 0, 0, 0, 0, 1, 0, 0,
+0, 0, 0, 0, 0, 0, 1, 0,
+0, 0, 0, 0, 0, 0, 0, 0,
+]));
+        }
+
+        #[test]
+        fn so_se() {
+                #[rustfmt::skip]
+                assert2::assert!(shift_off_board(0, 0, Dir::SE) == bb([
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 1, 0, 0, 0, 0, 0, 0,
+0, 0, 1, 0, 0, 0, 0, 0,
+0, 0, 0, 1, 0, 0, 0, 0,
+0, 0, 0, 0, 1, 0, 0, 0,
+0, 0, 0, 0, 0, 1, 0, 0,
+0, 0, 0, 0, 0, 0, 1, 0,
+0, 0, 0, 0, 0, 0, 0, 1,
+]));
+        }
+
+        #[test]
+        fn so_sw() {
+                #[rustfmt::skip]
+                assert2::assert!(shift_off_board(7, 0, Dir::SW) == bb([
+0, 0, 0, 0, 0, 0, 0, 0,
+0, 0, 0, 0, 0, 0, 1, 0,
+0, 0, 0, 0, 0, 1, 0, 0,
+0, 0, 0, 0, 1, 0, 0, 0,
+0, 0, 0, 1, 0, 0, 0, 0,
+0, 0, 1, 0, 0, 0, 0, 0,
+0, 1, 0, 0, 0, 0, 0, 0,
+1, 0, 0, 0, 0, 0, 0, 0,
+]));
+        }
 }

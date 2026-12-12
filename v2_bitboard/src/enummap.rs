@@ -5,62 +5,63 @@ use std::ops;
 pub struct EnumMap<const N: usize, T, I>(([T; N], marker::PhantomData<I>));
 
 impl<const N: usize, T, I> EnumMap<N, T, I> {
-      pub fn inner(&self) -> &[T; N] {
-            &self.0.0
-      }
+        pub fn inner(&self) -> &[T; N] {
+                &self.0.0
+        }
 }
 
 impl<const N: usize, T, I> ops::Index<I> for EnumMap<N, T, I>
 where
-      I: Into<usize>,
+        I: Into<usize>,
 {
-      type Output = T;
+        type Output = T;
 
-      fn index(&self, index: I) -> &Self::Output {
-            &self.0.0[index.into()]
-      }
+        fn index(&self, index: I) -> &Self::Output {
+                &self.0.0[index.into()]
+        }
 }
 
 impl<const N: usize, T, I> ops::IndexMut<I> for EnumMap<N, T, I>
 where
-      I: Into<usize>,
+        I: Into<usize>,
 {
-      fn index_mut(&mut self, index: I) -> &mut Self::Output {
-            &mut self.0.0[index.into()]
-      }
+        fn index_mut(&mut self, index: I) -> &mut Self::Output {
+                &mut self.0.0[index.into()]
+        }
 }
 
 impl<const N: usize, T, I> Default for EnumMap<N, T, I>
 where
-      T: Default + Copy,
+        T: Default + Copy,
 {
-      fn default() -> Self {
-            Self(([T::default(); N], marker::PhantomData))
-      }
+        fn default() -> Self {
+                Self(([T::default(); N], marker::PhantomData))
+        }
 }
 
 #[cfg(test)]
 mod tests {
+        use super::*;
 
-      use super::*;
-
-      #[rustfmt::skip]
+        #[rustfmt::skip]
       enum TestEnum { A, B, C, }
 
-      impl From<TestEnum> for usize {
-            fn from(value: TestEnum) -> Self {
-                  value as usize
-            }
-      }
+        use TestEnum::*;
 
-      #[test]
-      fn em_get_set() {
-            let mut em = EnumMap::<3, i32, TestEnum>::default();
-            em[TestEnum::A] = 1;
-            em[TestEnum::B] = 2;
-            em[TestEnum::C] = 3;
-            assert2::assert!(em[TestEnum::A] == 1);
-            assert2::assert!(em[TestEnum::B] == 2);
-            assert2::assert!(em[TestEnum::C] == 3);
-      }
+        impl From<TestEnum> for usize {
+                fn from(value: TestEnum) -> Self {
+                        value as usize
+                }
+        }
+
+        #[test]
+        fn em_get_set() {
+                let mut em = EnumMap::<3, i32, TestEnum>::default();
+                em[A] = 1;
+                em[B] = 2;
+                em[C] = 3;
+                assert2::assert!(em[A] == 1);
+                assert2::assert!(em[B] == 2);
+                assert2::assert!(em[C] == 3);
+        }
 }
